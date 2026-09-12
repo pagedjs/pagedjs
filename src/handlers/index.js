@@ -2,6 +2,7 @@ import { Fragmenter } from "@pagedjs/fragmentainers";
 import { Footnote } from "./footnote.js";
 import { PageCounter } from "./page-counter.js";
 import { NamedStrings } from "./named-strings.js";
+import { RunningElements } from "./running-elements.js";
 
 /**
  * Paged.js handler classes, registered at import into Fragmenter.handlers.
@@ -14,6 +15,7 @@ export const pagedHandlers = [
 	Footnote,
 	PageCounter,
 	NamedStrings,
+	RunningElements,
 ];
 
 for (const Handler of pagedHandlers) Fragmenter.handlers.register(Handler);
@@ -22,4 +24,5 @@ export {
 	Footnote,
 	PageCounter,
 	NamedStrings,
+	RunningElements,
 };

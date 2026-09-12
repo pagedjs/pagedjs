@@ -389,6 +389,108 @@ test("lets the containers of replaced pages go once nothing else holds them", as
 	}))).toEqual({ composed: [false, false, false, false, false, true], replayed: Array(6).fill(false) });
 });
 
+/**
+ * The WRAP document with markup added to some of its thirty lines.
+ *
+ * @param {(line: number) => string|null} mark - Markup for a line, or null
+ *   for the plain `n.`; markup ending in a block element ends the line itself.
+ * @returns {string}
+ */
+function wrapWith(mark) {
+	let lines = "";
+	for (let line = 1; line <= 30; line++) {
+		const markup = mark(line) ?? `${line}.`;
+		lines += markup;
+		if (line < 30 && !markup.endsWith("</div>")) lines += "<br>";
+	}
+	return WRAP.html.replace(/<p>1\..*<\/p>$/, `<p>${lines}</p>`);
+}
+
+/**
+ * Render with one page per batch and report the events in order and, per
+ * final page, its main-flow text, the `title` named string's `start` and
+ * `first` values on its fragment container, the text of the running element
+ * slotted into its top-center box.
+ *
+ * @param {import("@playwright/test").Page} page - Browser page under test.
+ * @param {string} html - Document content.
+ * @param {string} css - Stylesheet.
+ * @param {"preview"|"render"} method - The PagedPreview method to call.
+ * @returns {Promise<{ events: string[], final: Array<{ page: number, sameContainer: boolean, text: string, start: string, first: string, running: string|null }> }>}
+ */
+async function settledPages(page, html, css, method) {
+	return page.evaluate(async ({ html, css, method }) => {
+		const { PagedPreview } = window.Paged;
+		const interval = PagedPreview.yieldInterval;
+		PagedPreview.yieldInterval = 0;
+		const preview = new PagedPreview();
+		const seen = [];
+		const events = [];
+		preview.addEventListener("page", ({ detail }) => {
+			seen.push({ page: detail.page, container: detail.fragmentainer });
+			events.push(`page ${seen.length - 1}`);
+		});
+		preview.addEventListener("pagechange", ({ detail }) => {
+			events.push(`pagechange ${seen.findIndex((entry) => entry.page === detail.page)}`);
+		});
+		try {
+			await preview[method](html, [{ css }], document.body);
+			return {
+				events,
+				final: preview.pages.map((pagedPage) => {
+					const container = pagedPage.firstElementChild;
+					const index = seen.findIndex((entry) => entry.page === pagedPage);
+					const main = container.cloneNode(true);
+					main.querySelector("[data-footnote-area]")?.remove();
+					return {
+						page: index,
+						sameContainer: container === seen[index]?.container,
+						text: main.textContent.replace(/\s+/g, ""),
+						start: container.style.getPropertyValue("--paged-string-title-start"),
+						first: container.style.getPropertyValue("--paged-string-title-first"),
+						running: pagedPage.querySelector(":scope > [slot='top-center']")?.textContent ?? null,
+					};
+				}),
+			};
+		} finally {
+			PagedPreview.yieldInterval = interval;
+			preview.destroy();
+		}
+	}, { html, css, method });
+}
+
+for (const method of ["preview", "render"]) {
+	test(`a named string carried onto the page composed after settling comes from the settled page before it, ${method}()`, async ({ page }) => {
+		// Assignments after the first character of lines 20 and 28: neither opens its page.
+		const html = wrapWith((line) => line === 20 || line === 28
+			? `${String(line)[0]}<span class="mark" data-title="T${line}">${String(line)[1]}.</span>`
+			: null);
+		const result = await settledPages(page, html, `${WRAP.css} .mark { string-set: title attr(data-title); }`, method);
+		// The layout composed first ends each page a line later: its fifth page holds line 28.
+		expect(result.final.map(({ text }) => text)).toEqual([
+			"BBAAAAA1.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 21), WRAP_LINES(22, 27), WRAP_LINES(28, 30),
+		]);
+		expect(result.final.map(({ start, first }) => `${start} ${first}`)).toEqual([
+			"\"\" \"\"", "\"\" \"\"", "\"\" \"\"", "\"\" \"T20\"", "\"T20\" \"T20\"", "\"T20\" \"T28\"",
+		]);
+	});
+
+	test(`a running element carried onto the page composed after settling comes from the settled page before it, ${method}()`, async ({ page }) => {
+		// Each running element ends its line, after the line's text: neither
+		// opens its page. Its placeholder block moves a page's end up a line.
+		const html = wrapWith((line) => line === 20 || line === 27 ? `${line}.<div class="run">T${line}</div>` : null);
+		const css = `${WRAP.css}
+			.run { position: running(title); }
+			@page { @top-center { content: element(title, start); } }
+		`;
+		const result = await settledPages(page, html, css, method);
+		expect(result.final.map(({ text }) => text)).toEqual([
+			"BBAAAAA1.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 20), WRAP_LINES(21, 25), WRAP_LINES(26, 30),
+		]);
+		expect(result.final.map(({ running }) => running)).toEqual([null, null, null, null, "T20", "T20"]);
+	});
+}
+
 test("keeps the notes it measures rendered in the page proxy, which is off screen", async ({ page }) => {
 	const visibility = await page.evaluate(async ({ html, css }) => {
 		const preview = new window.Paged.PagedPreview();

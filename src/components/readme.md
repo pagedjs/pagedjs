@@ -71,10 +71,10 @@ Override the default `<paged-margins>` by providing your own and assign it to th
 
 ### Page marks (crop & cross)
 
-The attribute `marks` defines whether and which marks are rendered. The component supports crop and cross marks:
+The attribute `marks` defines whether and which marks are rendered. The component supports crop and cross marks, and renders no mark elements unless the attribute asks for them.
 
 ```html
-<paged-page bleed="3mm" marks="crop cross">
+<paged-page inject bleed="3mm" marks="crop cross">
     <p>Printing with crop & cross marks.</p>
 </paged-page>
 ```
@@ -120,7 +120,7 @@ Note: marks render only when the bleed is bigger than 0.
 | height | height | string \| null | `null` | Page height; falls back to `"11in"` when `inject` is enabled. |
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
-| marks | marks | string | `""` | Defines which marks are displayed. Valid values are: `"crop"`, `"cross"` or `"crop cross"`. |
+| marks | marks | string \| null | `null` | Defines which marks are displayed. Valid values are: `"crop"`, `"cross"` or `"crop cross"`; reflected. |
 
 ---
 
@@ -181,7 +181,7 @@ This ensures print dimensions match the element’s rendered size.
 
 ### Print marks
 
-When and marks are needed `bleed != "0mm"`:
+Marks are sized from the bleed, so they show only when the bleed is greater than 0:
 
 -   `"cross"` creates registration cross marks
 -   `"crop"` draws crop lines around the bleed box
@@ -206,6 +206,8 @@ used with a paged-page component. But can also be used by itself:
 ### Assigning content
 
 The paged-margins component renders a series of page-margin boxes. Content can be assigned through CSS, as defined in the standard, or the DOM, beyond the standard.
+
+A box renders its `::before` above its slotted content, and each follows the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets; with both present they meet only when aligned to the top, so set `content: none` on a box filled from the DOM.
 
 #### CSS
 
@@ -477,6 +479,7 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 | \--paged-margin-right | length | 15mm | Size of the right margin |
 | \--paged-margin-bottom | length | 15mm | Size of the bottom margin |
 | \--paged-margin-left | length | 15mm | Size of the left margin |
+| \--paged-margin-vertical-position | percentage | 50% | Vertical position of a margin box's `::before` and slotted content, set on the box part: 0% top, 100% bottom. `left-top` and `right-top` default to 0%, `left-bottom` and `right-bottom` to 100%. |
 
 ---
 

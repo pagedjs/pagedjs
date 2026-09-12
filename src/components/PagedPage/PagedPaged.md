@@ -88,10 +88,10 @@ combined.
 
 ### Page marks (crop & cross)
 
-Marks only render when bleed > 0:
+The `marks` attribute is the only switch: mark elements render only when it lists `crop` or `cross`, and paint only when bleed > 0.
 
 ```html
-<paged-page bleed="3mm" marks="crop cross">
+<paged-page inject bleed="3mm" marks="crop cross">
   <p>Printing with crop & cross marks.</p>
 </paged-page>
 ```
@@ -140,7 +140,7 @@ Below is an SVG illustrating how `<paged-page>` constructs its layout:
 | height | height | string \| null | `null` | Page height; falls back to `"11in"` when `inject` is enabled. |
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
-| marks | marks | string | `""` | `"crop"` and/or `"cross"`. |
+| marks | marks | string \| null | `null` | `"crop"` and/or `"cross"`; reflected. |
 
 - - -
 
@@ -201,7 +201,7 @@ This ensures print dimensions match the element’s rendered size.
 
 ### Print marks
 
-When `bleed != "0mm"`:
+When the bleed is greater than 0:
 
 *   `"cross"` creates registration cross marks
 

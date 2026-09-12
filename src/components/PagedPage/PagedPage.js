@@ -463,6 +463,10 @@ export class PagedPage extends LitElement {
 		return this.querySelector(":scope > :not([slot])") ?? null;
 	}
 
+	get footnotesArea() {
+		return this.contentArea?.querySelector("[data-footnote-area]") ?? null;
+	}
+
 	/**
 	 * The `<paged-margins>` in effect: the one slotted into `margins`, or the
 	 * default the slot falls back to. Flattened assignment covers both, so a

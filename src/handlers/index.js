@@ -1,5 +1,6 @@
 import { Fragmenter } from "@pagedjs/fragmentainers";
 import { SourceFilters } from "./source-filters.js";
+import { Footnote } from "./footnote.js";
 import { PageCounter } from "./page-counter.js";
 
 /**
@@ -11,6 +12,7 @@ import { PageCounter } from "./page-counter.js";
  */
 export const pagedHandlers = [
 	SourceFilters,
+	Footnote,
 	PageCounter,
 ];
 
@@ -24,5 +26,6 @@ for (const Handler of pagedHandlers) {
 
 export {
 	SourceFilters,
+	Footnote,
 	PageCounter,
 };

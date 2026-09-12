@@ -135,23 +135,27 @@ test.describe("page component plumbing", () => {
 		await page.evaluate(() => document.querySelector("page-preview").destroy());
 	});
 
-	test("contentArea is the slotted fragment container", async ({
+	test("page accessors expose slotted content and its footnote area", async ({
 		page,
 	}) => {
 		const result = await page.evaluate(async () => {
 			const pagedPage = document.createElement("paged-page");
 			const content = document.createElement("fragment-container");
+			const footnotes = document.createElement("div");
+			footnotes.setAttribute("data-footnote-area", "");
+			content.appendChild(footnotes);
 			pagedPage.appendChild(content);
 			document.body.appendChild(pagedPage);
 			await pagedPage.updateComplete;
 
 			const output = {
 				contentArea: pagedPage.contentArea === content,
+				footnotesArea: pagedPage.footnotesArea === footnotes,
 			};
 			pagedPage.remove();
 			return output;
 		});
 
-		expect(result).toEqual({ contentArea: true });
+		expect(result).toEqual({ contentArea: true, footnotesArea: true });
 	});
 });

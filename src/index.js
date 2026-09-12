@@ -9,6 +9,7 @@ export { Fragmenter, LayoutHandler } from "@pagedjs/fragmentainers";
 export {
 	pagedHandlers,
 	SourceFilters,
+	Footnote,
 	PageCounter,
 } from "./handlers/index.js";
 

@@ -44,6 +44,18 @@ const DOCUMENTS = [
 		}</tbody></table>`,
 	},
 	{
+		name: "footnotes split across pages and numbered per page",
+		renumbered: true,
+		css: `
+			@page { size: 300px 240px; margin: 20px; counter-reset: footnote; @footnote { border-top: 1px solid; padding-top: 4px; } }
+			body { margin: 0; font: 14px/18px serif; }
+			p { margin: 0; }
+			.note { float: footnote; font: 12px/14px serif; }
+		`,
+		html: `<p>${words(9)}<span class="note">Short note.</span> ${words(3)}<span class="note">${words(16)}</span></p>
+			<p>${words(9)}<span class="note">Last note.</span></p>`,
+	},
+	{
 		name: "asymmetric bleed with marks",
 		pages: 2,
 		css: `
@@ -145,7 +157,24 @@ async function printedPages(page) {
 	}
 }
 
-for (const { name, pages, ...input } of DOCUMENTS) {
+/**
+ * Drop the inline styles and markup from a description. A page composed before
+ * layout ended is renumbered through custom properties on its container, so
+ * the same painted number is spelled differently in a settled render.
+ *
+ * @param {{ screen: Object, print: Object[] }} output
+ * @returns {{ screen: Object, print: Object[] }}
+ */
+function withoutMarkup({ screen, print }) {
+	const pages = screen.pages.map((item) => ({
+		...item,
+		markup: null,
+		attributes: { ...item.attributes, style: null },
+	}));
+	return { screen: { ...screen, pages }, print };
+}
+
+for (const { name, pages, renumbered, ...input } of DOCUMENTS) {
 	test(`render() and preview() produce the same pages for ${name}`, async ({ page }) => {
 		const outputs = [];
 		for (const method of ["render", "preview"]) {
@@ -154,7 +183,7 @@ for (const { name, pages, ...input } of DOCUMENTS) {
 			await page.evaluate(async () => { window.Paged = await import("pagedjs"); });
 			const screen = await page.evaluate(describeRender, { method, ...input });
 			const print = await printedPages(page);
-			outputs.push({ screen, print });
+			outputs.push(renumbered ? withoutMarkup({ screen, print }) : { screen, print });
 		}
 		const [settled, progressive] = outputs;
 		expect(settled.screen.pages.length).toBeGreaterThan(1);

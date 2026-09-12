@@ -1,7 +1,10 @@
+import { PageResolver } from "@pagedjs/fragmentainers";
 import { CssTransformer } from "@pagedjs/css-transformer";
 import { collectAllPageData, resolvePageContextData } from "./utils/pageData.js";
 import { buildPagedVariableDeclarations } from "./utils/buildPagedVariableRules.js";
 import { buildPagedSelector } from "./utils/pagedSelector.js";
+import { testsPageSize } from "./utils/printMedia.js";
+import { pageSizeMediaRules } from "./rules/atMedia.js";
 import { fetchStylesheet, loadStylesheets } from "./utils/loadStylesheets.js";
 import { coreRules } from "./rules/index.js";
 
@@ -18,6 +21,10 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	#pageData = [];
 	/** @type {Map<number, CSSStyleDeclaration>} Page-data index to its variable rule's style. */
 	#variableStyles = new Map();
+	/** Layouts using the sheet: `adopt()` calls without their `release()`. */
+	#users = 0;
+	/** Whether `adopt()` put the sheet on the document. */
+	#adopted = false;
 
 	/**
 	 * Build a sheet from CSS text.
@@ -91,6 +98,30 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	}
 
 	/**
+	 * Apply the sheet to the document until a matching `release()`. The sheet
+	 * is adopted once, however many users share it.
+	 * @returns {void}
+	 */
+	adopt() {
+		this.#users++;
+		if (document.adoptedStyleSheets.includes(this)) return;
+		document.adoptedStyleSheets = [...document.adoptedStyleSheets, this];
+		this.#adopted = true;
+	}
+
+	/**
+	 * End one use of the sheet. The last one takes it off the document, unless
+	 * the sheet was already adopted before the first `adopt()`.
+	 * @returns {void}
+	 */
+	release() {
+		this.#users--;
+		if (this.#users > 0 || !this.#adopted) return;
+		this.#adopted = false;
+		document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== this);
+	}
+
+	/**
 	 * Resolve page sizes, bleeds, margins, padding and borders against the
 	 * publication root once its styles are adopted, with lengths in pixels, and
 	 * rewrite the `--paged-*` variable rules to match.
@@ -148,11 +179,30 @@ export class PrintStyleSheet extends CSSStyleSheet {
 		}
 	}
 
+	/**
+	 * Decide the media queries that test the page's size against the default
+	 * page. CSS Page 3 §7.1 has them assume the paper that would be used
+	 * without any `@page`, which a preview doesn't know.
+	 * @param {CssTransformer} transformer
+	 * @param {import("css-tree").StyleSheet} ast Prepared stylesheet, changed in place.
+	 * @returns {void}
+	 */
+	#decidePageSizeQueries(transformer, ast) {
+		let frame;
+		const matches = (query) => {
+			frame ??= createPageFrame(defaultPageSize(ast, (node) => transformer.generate(node)));
+			return frame.contentWindow.matchMedia(query).matches;
+		};
+		new CssTransformer({ rules: pageSizeMediaRules(matches) }).apply(ast);
+		frame?.remove();
+	}
+
 	async #buildFromEntries(entries, extraRules) {
 		const transformer = new CssTransformer({
 			rules: [...coreRules, ...extraRules],
 		});
 		const combined = await transformer.prepare(entries);
+		this.#decidePageSizeQueries(transformer, combined);
 
 		const sites = [];
 		this.#pageData = collectAllPageData(combined, (node) => transformer.generate(node), (site) => sites.push(site));
@@ -166,10 +216,39 @@ export class PrintStyleSheet extends CSSStyleSheet {
 		while (this.cssRules[defaultsIndex] instanceof CSSNamespaceRule) defaultsIndex++;
 		// First layer: authored layers and unlayered declarations override defaults.
 		this.insertRule(BODY_DEFAULTS, defaultsIndex);
-		this.insertRule("@layer pagedjs-defaults;", defaultsIndex);
+		this.insertRule("@layer fragmentainers-ua, pagedjs-defaults;", defaultsIndex);
 
 		this.#collectVariableStyles(this.cssRules);
 	}
+}
+
+/**
+ * The size of an unnamed page without pseudo-classes, as the flow resolves it.
+ * A `size` inside a query on the page's size is left out, since it depends on
+ * the answer.
+ *
+ * @param {import("css-tree").StyleSheet} ast
+ * @param {(node: import("css-tree").CssNode) => string} generate
+ * @returns {{ width: number, height: number }} CSS pixels.
+ */
+function defaultPageSize(ast, generate) {
+	const pages = collectAllPageData(ast, generate, undefined, (query) => testsPageSize(generate(query)));
+	const resolver = new PageResolver(pages.filter(({ name, pseudo, nth }) => !name && !pseudo.length && !nth));
+	return resolver.resolveSize(resolver.cascadeRules(resolver.pageRules).size);
+}
+
+/**
+ * Insert a hidden iframe whose viewport is the page.
+ *
+ * @param {{ width: number, height: number }} size
+ * @returns {HTMLIFrameElement}
+ */
+function createPageFrame({ width, height }) {
+	const frame = document.createElement("iframe");
+	// `!important` against author rules such as `iframe { max-width: 100% }`.
+	frame.style.cssText = `all: initial !important; position: fixed !important; visibility: hidden !important; width: ${width}px !important; height: ${height}px !important;`;
+	document.documentElement.append(frame);
+	return frame;
 }
 
 /**

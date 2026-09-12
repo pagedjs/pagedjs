@@ -20,4 +20,17 @@ export const test = base.extend({
 	},
 });
 
+/**
+ * The harness with the source entry on `window.Paged`, for tests that drive
+ * the whole pipeline through `PagedPreview`.
+ */
+export const pagedTest = test.extend({
+	page: async ({ page }, use) => {
+		await page.evaluate(async () => {
+			window.Paged = await import("pagedjs");
+		});
+		await use(page);
+	},
+});
+
 export { expect };

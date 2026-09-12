@@ -1,6 +1,6 @@
 import { LitElement, html, css, nothing, unsafeCSS } from "lit";
 import { cross } from "../utils/assets.js";
-import { expandBleed } from "../utils/bleed.js";
+import { expandBleed } from "../../print-stylesheet/utils/bleed.js";
 import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
 
 /**
@@ -26,15 +26,20 @@ import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
  *
  * @cssprop --paged-width - Internal CSS width used for layout.
  * @cssprop --paged-height - Internal CSS height used for layout.
- * @cssprop --paged-bleed - Print bleed shorthand.
- * @cssprop --paged-bleed-top - Size of the top bleed area.
- * @cssprop --paged-bleed-right - Size of the right bleed area.
- * @cssprop --paged-bleed-bottom - Size of the bottom bleed area.
- * @cssprop --paged-bleed-left - Size of the left bleed area.
+ * @cssprop --paged-bleed - Extra print bleed shorthand.
+ * @cssprop --paged-bleed-top - Extra print bleed above the page box.
+ * @cssprop --paged-bleed-right - Extra print bleed to the right of the page box.
+ * @cssprop --paged-bleed-bottom - Extra print bleed below the page box.
+ * @cssprop --paged-bleed-left - Extra print bleed to the left of the page box.
+ * @cssprop --paged-auto-bleed - Used `auto` bleed selected by the page's marks.
  * @cssprop --paged-margin-top - Size of the top margin.
  * @cssprop --paged-margin-bottom - Size of the bottom margin.
  * @cssprop --paged-margin-left - Size of the left margin.
  * @cssprop --paged-margin-right - Size of the right margin.
+ * @cssprop --paged-padding-top - Size of the top page padding.
+ * @cssprop --paged-padding-right - Size of the right page padding.
+ * @cssprop --paged-padding-bottom - Size of the bottom page padding.
+ * @cssprop --paged-padding-left - Size of the left page padding.
  * @cssprop --paged-marks - The cascaded `marks` value, as written.
  */
 export class PagedPage extends LitElement {
@@ -48,11 +53,11 @@ export class PagedPage extends LitElement {
 	 * @property {number|null} index
 	 *  Optional index for multi-page contexts.
 	 *
-	 * @property {string|null} width
+	 * @property {string} width
 	 *  Page width, e.g. `"210mm"`. Reflected so CSS `[width="..."]` selectors
 	 *  and internal sizing work consistently.
 	 *
-	 * @property {string|null} height
+	 * @property {string} height
 	 *  Page height, e.g. `"297mm"`. Reflected so CSS `[height="..."]` selectors
 	 *  and internal sizing work consistently.
 	 *
@@ -82,8 +87,7 @@ export class PagedPage extends LitElement {
 	 * print behavior, and preview appearance.
 	 */
 	static styles = css`
-    *,
-    * * {
+    * {
       box-sizing: border-box;
     }
 
@@ -119,8 +123,8 @@ export class PagedPage extends LitElement {
       --paged-border-left-color: currentcolor;
 
       display: block;
-      width: var(--paged-width);
-      height: var(--paged-height);
+      width: var(--paged-width, 8.5in);
+      height: var(--paged-height, 11in);
       overflow: hidden;
       contain: strict;
       content-visibility: auto;
@@ -128,30 +132,43 @@ export class PagedPage extends LitElement {
       margin: 0;
       padding: 0;
       counter-increment: page;
+      /*
+       * The engine's page value wins when a fragmentainer supplied one.
+       * With --paged-page unset the declaration is invalid at
+       * computed-value time and computes to none, leaving the increment
+       * above to number a standalone page. See CSS Lists 3, counter-set.
+       */
+      counter-set: page var(--paged-page);
     }
 
+    /*
+     * The var() fallbacks repeat the :host defaults on purpose: a page rule
+     * such as @page :first { margin: revert } reaches --paged-margin-* as a
+     * CSS-wide keyword, which overrides the :host default and leaves the
+     * property guaranteed-invalid, so var() substitutes the fallback.
+     */
     .sheet {
-      width: var(--paged-width);
-      height: var(--paged-height);
+      width: var(--paged-width, 8.5in);
+      height: var(--paged-height, 11in);
       overflow: hidden;
       display: grid;
       margin: 0;
       padding: 0;
 
       grid-template-rows:
-        [bleed-top-start] var(--paged-bleed-top)
-        [bleed-top-end margin-top-start] var(--paged-margin-top)
+        [bleed-top-start] var(--paged-bleed-top, 0)
+        [bleed-top-end margin-top-start] var(--paged-margin-top, 0)
         [margin-top-end page-area-start] minmax(1px, 1fr)
-        [page-area-end margin-bottom-start] var(--paged-margin-bottom)
-        [margin-bottom-end bleed-bottom-start] var(--paged-bleed-bottom)
+        [page-area-end margin-bottom-start] var(--paged-margin-bottom, 0)
+        [margin-bottom-end bleed-bottom-start] var(--paged-bleed-bottom, 0)
         [bleed-bottom-end];
 
       grid-template-columns:
-        [bleed-left-start] var(--paged-bleed-left)
-        [bleed-left-end margin-left-start] var(--paged-margin-left)
+        [bleed-left-start] var(--paged-bleed-left, 0)
+        [bleed-left-end margin-left-start] var(--paged-margin-left, 0)
         [margin-left-end page-area-start] 1fr
-        [page-area-end margin-right-start] var(--paged-margin-right)
-        [margin-right-end bleed-right-start] var(--paged-bleed-right)
+        [page-area-end margin-right-start] var(--paged-margin-right, 0)
+        [margin-right-end bleed-right-start] var(--paged-bleed-right, 0)
         [bleed-right-end];
     }
 
@@ -164,25 +181,25 @@ export class PagedPage extends LitElement {
       min-width: 0;
       min-height: 0;
       padding:
-        var(--paged-padding-top)
-        var(--paged-padding-right)
-        var(--paged-padding-bottom)
-        var(--paged-padding-left);
+        var(--paged-padding-top, 0)
+        var(--paged-padding-right, 0)
+        var(--paged-padding-bottom, 0)
+        var(--paged-padding-left, 0);
       border-width:
-        var(--paged-border-top-width)
-        var(--paged-border-right-width)
-        var(--paged-border-bottom-width)
-        var(--paged-border-left-width);
+        var(--paged-border-top-width, medium)
+        var(--paged-border-right-width, medium)
+        var(--paged-border-bottom-width, medium)
+        var(--paged-border-left-width, medium);
       border-style:
-        var(--paged-border-top-style)
-        var(--paged-border-right-style)
-        var(--paged-border-bottom-style)
-        var(--paged-border-left-style);
+        var(--paged-border-top-style, none)
+        var(--paged-border-right-style, none)
+        var(--paged-border-bottom-style, none)
+        var(--paged-border-left-style, none);
       border-color:
-        var(--paged-border-top-color)
-        var(--paged-border-right-color)
-        var(--paged-border-bottom-color)
-        var(--paged-border-left-color);
+        var(--paged-border-top-color, currentcolor)
+        var(--paged-border-right-color, currentcolor)
+        var(--paged-border-bottom-color, currentcolor)
+        var(--paged-border-left-color, currentcolor);
       z-index: 0;
     }
 
@@ -192,6 +209,7 @@ export class PagedPage extends LitElement {
       min-width: 0;
       min-height: 0;
     }
+
     @media screen {
       :host {
         outline: 1px solid gainsboro;
@@ -291,6 +309,8 @@ export class PagedPage extends LitElement {
   `;
 
 	#internals = null;
+	#pageSheet = null;
+	#hasPageStates = false;
 
 	/**
 	 * Constructor initializes defaults.
@@ -312,15 +332,13 @@ export class PagedPage extends LitElement {
 	/**
 	 * Lifecycle: Runs when component is added to the DOM.
 	 *
-	 * - Ensures the element has a valid `name` attribute when `autoName` or
-	 *   `inject` is enabled.
-	 * - Injects a dynamic `@page` rule when `inject` is enabled.
+	 * - Ensures the element has a valid `name` attribute when autoName is true.
+	 * - Injects a dynamic `@page` rule to ensure print sizing matches preview when inject is true.
 	 */
 	connectedCallback() {
 		super.connectedCallback();
 		this.setAttribute("role", "none");
 
-		// Auto-assign name if missing
 		if (this.autoName && (!this.hasAttribute("name") || !this.name?.trim())) {
 			this.name = `page-${crypto.randomUUID()}`;
 		}
@@ -328,7 +346,6 @@ export class PagedPage extends LitElement {
 		if (!this.inject) return;
 
 		if (!this.name?.trim()) this.name = `page-${crypto.randomUUID()}`;
-		// validate value for width and height
 		if (!this.width || !CSS.supports("width", this.width)) {
 			this.width = "8.5in";
 		}
@@ -337,8 +354,19 @@ export class PagedPage extends LitElement {
 		}
 		// calc() addition requires matching types, so normalize unitless zero to a length.
 		if (!this.bleed || this.bleed === "0") this.bleed = "0mm";
-		// Inject the @page rules
 		this.#injectPageStyles();
+	}
+
+	/**
+	 * Withdraw the sheet `inject` adopted, so a detached page leaves no `@page`
+	 * rule behind.
+	 */
+	disconnectedCallback() {
+		super.disconnectedCallback();
+		if (!this.#pageSheet) return;
+		document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+			(sheet) => sheet !== this.#pageSheet,
+		);
 	}
 
 	/**
@@ -352,23 +380,15 @@ export class PagedPage extends LitElement {
 	 * @private
 	 */
 	#injectPageStyles() {
-		let marginsBlock;
 		const bleed = expandBleed(this.bleed) ?? expandBleed("0mm");
+		const marginsBlock = this.margin && CSS.supports("margin", this.margin)
+			? getMargin(this.margin)
+			: getMargin("1in");
 
-		// add support for margins from the component?
-		if (!this.margin || (this.margin && !CSS.supports("margin", this.margin))) {
-			marginsBlock = css`
-				--paged-margin-top: 1in;
-				--paged-margin-right: 1in;
-				--paged-margin-bottom: 1in;
-				--paged-margin-left: 1in;
-			`;
-		} else {
-			marginsBlock = this.margin ? getMargin(this.margin) : "";
-		}
-
-		// console.log(marginsBlock);
-		const sheet = new CSSStyleSheet();
+		// One sheet per element, rewritten on each connect: name, size, bleed
+		// and margin may have changed while it was detached.
+		this.#pageSheet ??= new CSSStyleSheet();
+		const sheet = this.#pageSheet;
 
 		sheet.replaceSync(`
       @page ${this.name} {
@@ -376,7 +396,6 @@ export class PagedPage extends LitElement {
          size: calc(${bleed.left} + ${this.width} + ${bleed.right})
                calc(${bleed.top} + ${this.height} + ${bleed.bottom});
       }
-
 
       [name="${this.name}"] {
         page: ${this.name};
@@ -391,7 +410,19 @@ export class PagedPage extends LitElement {
       }
     `);
 
-		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+		if (!document.adoptedStyleSheets.includes(sheet)) {
+			document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+		}
+	}
+
+	/**
+	 * Whether `setPageStates()` has supplied this page's side and first states.
+	 * `<paged-document>` keeps such states instead of deriving them from slot order.
+	 *
+	 * @returns {boolean}
+	 */
+	get hasPageStates() {
+		return this.#hasPageStates;
 	}
 
 	get pageArea() {
@@ -403,9 +434,11 @@ export class PagedPage extends LitElement {
 	}
 
 	/**
-	 * Returns the assigned `<paged-margins>` element or the default fallback.
+	 * The `<paged-margins>` in effect: the one slotted into `margins`, or the
+	 * default the slot falls back to. Flattened assignment covers both, so a
+	 * caller never has to know which one a page ended up with.
 	 *
-	 * @returns {Element|null} The margins element, or `null` when unavailable.
+	 * @returns {Element|null}
 	 */
 	get marginsArea() {
 		const slot = this.renderRoot?.querySelector("slot[name='margins']");
@@ -427,9 +460,55 @@ export class PagedPage extends LitElement {
 	}
 
 	firstUpdated() {
+		this.#adoptContent();
 		this.dispatchEvent(
 			new CustomEvent("first-updated", { detail: null, bubbles: false }),
 		);
+	}
+
+	/**
+	 * Copy the annotations the engine stamped on the adopted fragmentainer onto
+	 * the host, where the cascade can reach them.
+	 *
+	 * Handlers annotate the `<fragment-container>` because that is what they are
+	 * handed, but `@page` rules style the page. Mirroring is what joins the two,
+	 * and it is confined to the `--paged-` namespace so a document's own custom
+	 * properties are never copied.
+	 */
+	#adoptContent() {
+		const container = this.contentArea;
+		if (!container?.style) return;
+		// Indexed rather than iterated: a CSSStyleDeclaration exposes its
+		// declarations by index everywhere, but is not iterable in every DOM.
+		for (let index = 0; index < container.style.length; index += 1) {
+			const name = container.style.item(index);
+			if (name.startsWith("--paged-")) {
+				this.style.setProperty(name, container.style.getPropertyValue(name));
+			}
+		}
+	}
+
+	/**
+	 * Apply page-selector state synchronously before measurement or rendering.
+	 * Omitted side and first states are false, and a `<paged-document>` stops
+	 * assigning them from slot order. `marks` is the page's cascaded `marks`
+	 * value; omitted, the current one is kept.
+	 *
+	 * @param {{name?: string|null, blank?: boolean, verso?: boolean, recto?: boolean, first?: boolean, marks?: string|null}} states Resolved page state.
+	 * @returns {void}
+	 */
+	setPageStates({ name = null, blank = false, verso = false, recto = false, first = false, marks } = {}) {
+		this.#hasPageStates = true;
+		if (marks !== undefined) this.marks = marks;
+		this.name = name;
+		if (name) this.setAttribute("name", name);
+		else this.removeAttribute("name");
+		for (const [property, state, value] of [["blank", "blank", blank], ["verso", "left", verso],
+			["recto", "right", recto], ["first", "first", first]]) {
+			this[property] = value;
+			this.toggleAttribute(property, value);
+			this.#setState(state, value);
+		}
 	}
 
 	#setState(name, on) {
@@ -438,11 +517,23 @@ export class PagedPage extends LitElement {
 		else this.#internals.states.delete(name);
 	}
 
-	updated(changedProperties) {
-		if (changedProperties.has("blank")) this.#setState("blank", this.blank);
-		if (changedProperties.has("verso")) this.#setState("left", this.verso);
-		if (changedProperties.has("recto")) this.#setState("right", this.recto);
-		if (changedProperties.has("first")) this.#setState("first", this.first);
+	/**
+	 * Sync reflected Boolean properties to `:state(...)` pseudo-classes
+	 * named after the corresponding CSS @page pseudo-classes:
+	 *   • `blank` property → `:state(blank)` ← matches `@page :blank`
+	 *   • `verso` property → `:state(left)`  ← matches `@page :left`
+	 *   • `recto` property → `:state(right)` ← matches `@page :right`
+	 *   • `first` property → `:state(first)` ← matches `@page :first`
+	 *
+	 * Author CSS can target either the attribute or the state:
+	 *   paged-page[verso], paged-page:state(left) { … }
+	 */
+	updated(changedProps) {
+		super.updated?.(changedProps);
+		if (changedProps.has("blank")) this.#setState("blank", this.blank);
+		if (changedProps.has("verso")) this.#setState("left", this.verso);
+		if (changedProps.has("recto")) this.#setState("right", this.recto);
+		if (changedProps.has("first")) this.#setState("first", this.first);
 	}
 
 	/**
@@ -454,15 +545,55 @@ export class PagedPage extends LitElement {
 		const marks = markKeywords(this.marks);
 		return [
 			marks.has("cross") ? html`
-					<div class="paged-cross" id="paged-cross-t">${cross}</div>
-					<div class="paged-cross" id="paged-cross-r">${cross}</div>
-					<div class="paged-cross" id="paged-cross-b">${cross}</div>
-					<div class="paged-cross" id="paged-cross-l">${cross}</div>` : nothing,
+					<div
+						part="paged-cross paged-cross-top"
+						class="paged-cross"
+						id="paged-cross-t"
+					>
+						${cross}
+					</div>
+					<div
+						part="paged-cross paged-cross-right"
+						class="paged-cross"
+						id="paged-cross-r"
+					>
+						${cross}
+					</div>
+					<div
+						part="paged-cross paged-cross-bottom"
+						class="paged-cross"
+						id="paged-cross-b"
+					>
+						${cross}
+					</div>
+					<div
+						part="paged-cross paged-cross-left"
+						class="paged-cross"
+						id="paged-cross-l"
+					>
+						${cross}
+					</div>` : nothing,
 			marks.has("crop") ? html`
-					<div class="paged-crop" id="paged-crop-t"></div>
-					<div class="paged-crop" id="paged-crop-r"></div>
-					<div class="paged-crop" id="paged-crop-b"></div>
-					<div class="paged-crop" id="paged-crop-l"></div>` : nothing,
+					<div
+						part="paged-crop paged-crop-top"
+						class="paged-crop"
+						id="paged-crop-t"
+					></div>
+					<div
+						part="paged-crop paged-crop-right"
+						class="paged-crop"
+						id="paged-crop-r"
+					></div>
+					<div
+						part="paged-crop paged-crop-bottom"
+						class="paged-crop"
+						id="paged-crop-b"
+					></div>
+					<div
+						part="paged-crop paged-crop-left"
+						class="paged-crop"
+						id="paged-crop-l"
+					></div>` : nothing,
 		];
 	}
 
@@ -493,7 +624,7 @@ export class PagedPage extends LitElement {
 				</div>
 				<div class="page-box">
 					<div class="page-area" part="page-area">
-						<slot></slot>
+						<slot @slotchange=${this.#adoptContent}></slot>
 					</div>
 				</div>
 			</div>
@@ -516,13 +647,18 @@ function markKeywords(value) {
 	return new Set(lower.split(/[\t\n\f\r ]+/));
 }
 
-function getMargin(value) {
-	const lengths = value.trim().split(/\s+/);
-	const [top, right = top, bottom = top, left = right] = lengths;
+/**
+ * Expand a `margin` shorthand into the page's margin custom properties.
+ *
+ * @param {string} string Valid `margin` value of one to four lengths.
+ * @returns {import("lit").CSSResult} The four `--paged-margin-*` declarations.
+ */
+function getMargin(string) {
+	const [top, right = top, bottom = top, left = right] = string.split(" ").map(unsafeCSS);
 	return css`
-		--paged-margin-top: ${unsafeCSS(top)};
-		--paged-margin-right: ${unsafeCSS(right)};
-		--paged-margin-bottom: ${unsafeCSS(bottom)};
-		--paged-margin-left: ${unsafeCSS(left)};
+		--paged-margin-top: ${top};
+		--paged-margin-right: ${right};
+		--paged-margin-bottom: ${bottom};
+		--paged-margin-left: ${left};
 	`;
 }

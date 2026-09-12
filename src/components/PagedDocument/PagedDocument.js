@@ -6,11 +6,15 @@ import { LitElement, css, html } from "lit";
  * @element paged-document
  *
  * @slot - The pages in document order.
- * @cssprop --paged-page-count - Number of elements assigned to the document.
+ * @cssprop --paged-page-count - Number of elements assigned to the document,
+ *   or the explicit `totalPages`. Registered as a non-inherited `<integer>`, so
+ *   pages and margin boxes read its initial value, `0`; read the total through
+ *   `counter(pages)`.
  */
 export class PagedDocument extends LitElement {
 	static styles = css`
 		:host {
+			display: block;
 			counter-reset: page 0 pages var(--paged-page-count, 0);
 		}
 	`;
@@ -134,6 +138,8 @@ export class PagedDocument extends LitElement {
 
 	/**
 	 * Assign zero-based indexes and positional states to a changed suffix.
+	 * A page whose states came from `setPageStates()` keeps them: a resolver can
+	 * number sides from an origin other than the first slot, as a continued flow does.
 	 *
 	 * @param {number} first Zero-based position of the first page needing an index.
 	 * @returns {void}
@@ -142,6 +148,7 @@ export class PagedDocument extends LitElement {
 		for (let i = first; i < this.#indexed.length; i++) {
 			const page = this.#indexed[i];
 			if (page.getAttribute("index") !== String(i)) page.setAttribute("index", String(i));
+			if (page.hasPageStates) continue;
 			page.first = i === 0;
 			page.recto = i % 2 === 0;
 			page.verso = i % 2 === 1;
@@ -185,6 +192,20 @@ export class PagedDocument extends LitElement {
 	render() {
 		return html`<slot></slot>`;
 	}
+}
+
+// Registered from script because Chrome ignores `@property` in shadow roots.
+// Non-inherited: an inherited total restyles every page each time it changes.
+try {
+	CSS.registerProperty({
+		name: "--paged-page-count",
+		syntax: "<integer>",
+		inherits: false,
+		initialValue: "0",
+	});
+} catch (error) {
+	// Already registered in this realm: keep the existing definition.
+	if (error.name !== "InvalidModificationError") throw error;
 }
 
 customElements.define("paged-document", PagedDocument);

@@ -166,7 +166,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 		while (this.cssRules[defaultsIndex] instanceof CSSNamespaceRule) defaultsIndex++;
 		// First layer: authored layers and unlayered declarations override defaults.
 		this.insertRule(BODY_DEFAULTS, defaultsIndex);
-		this.insertRule("@layer pagedjs-defaults;", defaultsIndex);
+		this.insertRule("@layer fragmentainers-ua, pagedjs-defaults;", defaultsIndex);
 
 		this.#collectVariableStyles(this.cssRules);
 	}

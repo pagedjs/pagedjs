@@ -101,6 +101,42 @@ function identities(result) {
 	};
 }
 
+test.describe("target-counter on a page composed before layout ended", () => {
+	const CSS = `${BASE} a::after { content: target-counter(attr(href), page); }`;
+
+	test("target-counter corrects a page whose layout is unchanged in place, with no pagechange", async ({ page }) => {
+		const result = await revisions(page, ONE_LINK, CSS, "counter-reset");
+		expect(identities(result)).toEqual({ pages: [0, 1, 2, 3], changes: [], kept: [true, true, true, true] });
+		expect(result.events[0].view.links).toEqual(["early=--paged-tc-0 0"]);
+		expect(result.final[0].view.links).toEqual(["early=--paged-tc-0 4"]);
+		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-tc-0-0": "4" }, {}, {}, {}]);
+		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x4");
+	});
+
+	test("target-counter sets no value property on a container when the settled value is the one composed", async ({ page }) => {
+		// Every page is numbered 0, the value a reference shows before it resolves.
+		const result = await revisions(page, ONE_LINK, `${CSS} @page { counter-increment: page 0; }`, "counter-reset");
+		expect(identities(result)).toEqual({ pages: [0, 1, 2, 3], changes: [], kept: [true, true, true, true] });
+		expect(result.final[0].view.links).toEqual(["early=--paged-tc-0 0"]);
+		expect(result.final.map(({ view }) => view.properties)).toEqual([{}, {}, {}, {}]);
+		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x0");
+	});
+
+	test("target-counter replaces the pages from the one a corrected value rewraps", async ({ page }) => {
+		const result = await revisions(page, TWO_LINKS, `${BASE} a::after { content: target-counter(attr(href), page, lower-roman); }`, "counter-reset");
+		expect(identities(result)).toEqual({ pages: [0, 1, 2, 3], changes: [1, 2], kept: [true, false, false, true] });
+		expect(result.events[1].view.links).toEqual(["wrap=--paged-tc-0 0"]);
+		expect(result.final.map(({ view }) => view.links)).toEqual([
+			["early=--paged-tc-0 4"], ["wrap=--paged-tc-0 4"], [], [],
+		]);
+		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-tc-0-0": "4" }, {}, {}, {}]);
+		const height = await page.evaluate(() => document.querySelector("page-preview paged-page #wrap").getBoundingClientRect().height);
+		expect(height).toBe(40);
+		expect(await renderedText(page, "page-preview paged-page #early")).toBe("xiv");
+		expect(await renderedText(page, "page-preview paged-page #wrap")).toBe("aaaa bbbb cccc dddd eeee fffffiv");
+	});
+});
+
 test.describe("target-text on a page composed before layout ended", () => {
 	const property = "--paged-generated-text-0";
 	const CSS = (marker) => `${BASE}
@@ -142,6 +178,7 @@ test.describe("target-text on a page composed before layout ended", () => {
 });
 
 for (const [label, css] of [
+	["target-counter", "a::after { content: target-counter(attr(href), page, lower-roman); }"],
 	["target-text", "a::after { content: target-text(attr(href), before); } #four::before { content: \"4.\"; }"],
 ]) {
 	test(`${label} lets the containers of replaced pages go once nothing else holds them`, async ({ page }) => {

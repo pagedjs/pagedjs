@@ -71,7 +71,7 @@ Override the default `<paged-margins>` by providing your own and assign it to th
 
 ### Page marks (crop & cross)
 
-The attribute `marks` defines whether and which marks are rendered. The component supports crop and cross marks, and renders no mark elements unless the attribute asks for them.
+The attribute `marks` defines whether and which marks are rendered. The component supports crop and cross marks, and renders no mark elements unless the attribute asks for them. In a preview, each page's attribute is set from its cascaded `@page` `marks` value, replacing any set by hand.
 
 ```html
 <paged-page inject bleed="3mm" marks="crop cross">

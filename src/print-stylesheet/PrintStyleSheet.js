@@ -18,6 +18,10 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	#pageData = [];
 	/** @type {Map<number, CSSStyleDeclaration>} Page-data index to its variable rule's style. */
 	#variableStyles = new Map();
+	/** Layouts using the sheet: `adopt()` calls without their `release()`. */
+	#users = 0;
+	/** Whether `adopt()` put the sheet on the document. */
+	#adopted = false;
 
 	/**
 	 * Build a sheet from CSS text.
@@ -88,6 +92,30 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 */
 	toJSON() {
 		return this.pageData;
+	}
+
+	/**
+	 * Apply the sheet to the document until a matching `release()`. The sheet
+	 * is adopted once, however many users share it.
+	 * @returns {void}
+	 */
+	adopt() {
+		this.#users++;
+		if (document.adoptedStyleSheets.includes(this)) return;
+		document.adoptedStyleSheets = [...document.adoptedStyleSheets, this];
+		this.#adopted = true;
+	}
+
+	/**
+	 * End one use of the sheet. The last one takes it off the document, unless
+	 * the sheet was already adopted before the first `adopt()`.
+	 * @returns {void}
+	 */
+	release() {
+		this.#users--;
+		if (this.#users > 0 || !this.#adopted) return;
+		this.#adopted = false;
+		document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== this);
 	}
 
 	/**
@@ -166,7 +194,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 		while (this.cssRules[defaultsIndex] instanceof CSSNamespaceRule) defaultsIndex++;
 		// First layer: authored layers and unlayered declarations override defaults.
 		this.insertRule(BODY_DEFAULTS, defaultsIndex);
-		this.insertRule("@layer pagedjs-defaults;", defaultsIndex);
+		this.insertRule("@layer fragmentainers-ua, pagedjs-defaults;", defaultsIndex);
 
 		this.#collectVariableStyles(this.cssRules);
 	}

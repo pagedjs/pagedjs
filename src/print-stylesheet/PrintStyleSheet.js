@@ -1,9 +1,10 @@
+import { Fragmenter } from "@pagedjs/fragmentainers";
 import { CssTransformer } from "@pagedjs/css-transformer";
 import { collectAllPageData, resolvePageContextData } from "./utils/pageData.js";
 import { buildPagedVariableDeclarations } from "./utils/buildPagedVariableRules.js";
 import { buildPagedSelector } from "./utils/pagedSelector.js";
+import { collectRules } from "./utils/collectRules.js";
 import { fetchStylesheet, loadStylesheets } from "./utils/loadStylesheets.js";
-import { coreRules } from "./rules/index.js";
 
 const BODY_DEFAULTS = "@layer pagedjs-defaults { body { margin: 0; padding: 0; } }";
 // Carries each variable rule's page-data index from the AST into the built
@@ -30,7 +31,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 *   against; defaults to the document's base URI.
 	 * @param {Object} [options]
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the core page-model rules.
+	 *   appended after the ones the handler catalog contributes.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
 	static async fromText(cssText, baseURL, { rules = [] } = {}) {
@@ -50,7 +51,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 * @param {typeof fetch} [options.fetchImpl=fetch] - Fetches linked sheets.
 	 * @param {number} [options.timeoutMs=10000] - Per-link fetch timeout.
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the core page-model rules.
+	 *   appended after the ones the handler catalog contributes.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
 	static async fromDocument(options = {}) {
@@ -69,7 +70,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 *   Entries that fail to fetch are warned about and skipped.
 	 * @param {Object} [options]
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the core page-model rules.
+	 *   appended after the ones the handler catalog contributes.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
 	static async fromEntries(entries, { rules = [] } = {}) {
@@ -178,7 +179,7 @@ export class PrintStyleSheet extends CSSStyleSheet {
 
 	async #buildFromEntries(entries, extraRules) {
 		const transformer = new CssTransformer({
-			rules: [...coreRules, ...extraRules],
+			rules: [...collectRules(Fragmenter.handlers), ...extraRules],
 		});
 		const combined = await transformer.prepare(entries);
 

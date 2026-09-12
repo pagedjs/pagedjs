@@ -56,6 +56,22 @@ const DOCUMENTS = [
 			<p>${words(9)}<span class="note">Last note.</span></p>`,
 	},
 	{
+		name: "a table of contents numbered by target counters",
+		renumbered: true,
+		pages: 5,
+		firstPage: ["One 1, ii", "Two 2, iii", "Three 3, v"],
+		css: `
+			@page { size: 300px 200px; margin: 20px; @bottom-center { content: counter(page); } }
+			body { margin: 0; font: 14px/20px serif; }
+			a { display: block; }
+			a::after { content: " " target-counter(attr(href), chapter) ", " target-counter(attr(href), page, lower-roman); }
+			h1 { margin: 0; font: 20px/20px serif; break-before: page; counter-increment: chapter; }
+			p { margin: 0; }
+		`,
+		html: `<a href="#one">One</a><a href="#two">Two</a><a href="#three">Three</a>
+			<h1 id="one">One</h1><h1 id="two">Two</h1><p>${words(8)}</p><h1 id="three">Three</h1>`,
+	},
+	{
 		name: "asymmetric bleed with marks",
 		pages: 2,
 		css: `
@@ -174,7 +190,7 @@ function withoutMarkup({ screen, print }) {
 	return { screen: { ...screen, pages }, print };
 }
 
-for (const { name, pages, renumbered, ...input } of DOCUMENTS) {
+for (const { name, pages, renumbered, firstPage = [], ...input } of DOCUMENTS) {
 	test(`render() and preview() produce the same pages for ${name}`, async ({ page }) => {
 		const outputs = [];
 		for (const method of ["render", "preview"]) {
@@ -191,6 +207,8 @@ for (const { name, pages, renumbered, ...input } of DOCUMENTS) {
 		expect(settled.print).toHaveLength(settled.screen.pages.length);
 		expect(settled.screen.total).toBe(String(settled.screen.pages.length));
 		expect(settled.print.flatMap(({ text }) => text).length).toBeGreaterThan(0);
+		const firstText = settled.print[0].text.map(([text]) => text).join("");
+		for (const text of firstPage) expect(firstText).toContain(text);
 		expect(progressive).toEqual(settled);
 	});
 }

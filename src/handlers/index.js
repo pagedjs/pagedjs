@@ -1,4 +1,5 @@
 import { Fragmenter } from "@pagedjs/fragmentainers";
+import { SourceFilters } from "./source-filters.js";
 import { PageCounter } from "./page-counter.js";
 
 /**
@@ -9,14 +10,19 @@ import { PageCounter } from "./page-counter.js";
  * @type {Array<typeof import("@pagedjs/fragmentainers").LayoutHandler>}
  */
 export const pagedHandlers = [
+	SourceFilters,
 	PageCounter,
 ];
 
+// SourceFilters must precede StyleResolver: scripts count as element siblings
+// when structural selector matches are frozen for continuation fragments.
 for (const Handler of pagedHandlers) {
 	if (Fragmenter.handlers.includes(Handler)) continue;
-	Fragmenter.handlers.push(Handler);
+	if (Handler === SourceFilters) Fragmenter.handlers.unshift(Handler);
+	else Fragmenter.handlers.push(Handler);
 }
 
 export {
+	SourceFilters,
 	PageCounter,
 };

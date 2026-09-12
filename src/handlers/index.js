@@ -1,4 +1,5 @@
 import { Fragmenter } from "@pagedjs/fragmentainers";
+import { Footnote } from "./footnote.js";
 import { PageCounter } from "./page-counter.js";
 
 /**
@@ -9,11 +10,13 @@ import { PageCounter } from "./page-counter.js";
  * @type {Array<typeof import("@pagedjs/fragmentainers").LayoutHandler>}
  */
 export const pagedHandlers = [
+	Footnote,
 	PageCounter,
 ];
 
 for (const Handler of pagedHandlers) Fragmenter.handlers.register(Handler);
 
 export {
+	Footnote,
 	PageCounter,
 };

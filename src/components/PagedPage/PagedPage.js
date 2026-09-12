@@ -632,6 +632,21 @@ export class PagedPage extends LitElement {
 	}
 }
 
+// Non-inherited: a per-page value inherited by every element would keep
+// Chromium from sharing computed styles across pages. No initial value, so
+// an unset --paged-page stays guaranteed-invalid and the :host counter-set
+// falls back to the increment.
+try {
+	CSS.registerProperty({
+		name: "--paged-page",
+		syntax: "*",
+		inherits: false,
+	});
+} catch (error) {
+	// Already registered in this realm: keep the existing definition.
+	if (error.name !== "InvalidModificationError") throw error;
+}
+
 customElements.define("paged-page", PagedPage);
 
 /**

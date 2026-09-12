@@ -353,3 +353,21 @@ test("destroy during iteration stops composing pages", async ({ page }) => {
 	});
 	expect(result).toEqual({ progressive: 2, "progressive again": 0, settled: 2, "settled again": 0 });
 });
+
+test("registers the paged handlers without the package entry", async ({ page }) => {
+	const values = await page.evaluate(async () => {
+		const { PageLayout } = await import("pagedjs/layout/PageLayout.js");
+		const { PrintStyleSheet } = await import("pagedjs/print-stylesheet/PrintStyleSheet.js");
+		const styles = await PrintStyleSheet.fromText(
+			"@page { size: 200px 200px; margin: 0; } p { margin: 0; break-after: page; }",
+		);
+		const source = document.createElement("template");
+		source.innerHTML = "<p>A</p><p>B</p>";
+		const layout = new PageLayout(source.content, { styles });
+		const values = [...layout].map((composed) =>
+			layout.fragmentainerOf(composed).style.getPropertyValue("--paged-page"));
+		layout.destroy();
+		return values;
+	});
+	expect(values).toEqual(["1", "2"]);
+});

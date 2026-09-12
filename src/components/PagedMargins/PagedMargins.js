@@ -10,33 +10,29 @@ import { LitElement, html, css } from "lit";
  * @slot - The content to be displayed in the margin
  */
 export class PagedMarginBox extends LitElement {
-  constructor() {
-    super();
-  }
-
-  /**
+	/**
    * Returns the nodes slotted in the marginBox.
    *
    * @returns {Node[]|null} - Array of slotted nodes or null
    */
-  get slottedNodes () {
-    return this.renderRoot.querySelector('slot')
-      .assignedNodes({ flatten: true }) ?? null;
-  }
+	get slottedNodes () {
+		return this.renderRoot.querySelector("slot")
+			.assignedNodes({ flatten: true }) ?? null;
+	}
 
-  /**
+	/**
    * Returns the elements slotted in the marginBox.
    *
    * @returns {Element[]|null} - Array of slotted elements or null
    */
-  get slottedElements () {
-    return this.renderRoot.querySelector('slot')
-      .assignedElements({ flatten: true }) ?? null;
-  }
+	get slottedElements () {
+		return this.renderRoot.querySelector("slot")
+			.assignedElements({ flatten: true }) ?? null;
+	}
 
-  render () {
-    return html`<slot></slot>`;
-  }
+	render () {
+		return html`<slot></slot>`;
+	}
 }
 
 
@@ -173,6 +169,9 @@ export const MARGIN_BOXES = [
  * @cssprop {length} --paged-margin-right 15mm Size of the right margin
  * @cssprop {length} --paged-margin-bottom 15mm Size of the bottom margin
  * @cssprop {length} --paged-margin-left 15mm Size of the left margin
+ * @cssprop {percentage} --paged-margin-vertical-position 50% Vertical position of a margin box's
+ *   `::before` and slotted content, set on the box part: 0% top, 100% bottom. `left-top` and
+ *   `right-top` default to 0%, `left-bottom` and `right-bottom` to 100%.
  */
 export class PagedMargins extends LitElement {
   constructor () {
@@ -242,10 +241,24 @@ export class PagedMargins extends LitElement {
     }
 
     paged-margin-box {
+      --paged-margin-vertical-position: 50%;
+
       flex-grow: 1;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
+      position: relative;
+      text-align: center;
+    }
+
+    /* A slot is display: contents until given a box; with one, all of a
+       margin box's assigned nodes are positioned as a unit. */
+    paged-margin-box::before,
+    paged-margin-box > slot {
+      display: block;
+      position: relative;
+      top: var(--paged-margin-vertical-position);
+      height: fit-content;
+      translate: 0 calc(0% - var(--paged-margin-vertical-position));
     }
 
     #top,
@@ -263,23 +276,21 @@ export class PagedMargins extends LitElement {
     #top-left,
     #bottom-left {
       text-align: left;
-      justify-content: start;
     }
 
     #top-right,
     #bottom-right {
       text-align: right;
-      justify-content: end;
     }
 
     #left-top,
     #right-top {
-      align-items: start;
+      --paged-margin-vertical-position: 0%;
     }
 
     #left-bottom,
     #right-bottom {
-      align-items: end;
+      --paged-margin-vertical-position: 100%;
     }
   `
 

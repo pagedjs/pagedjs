@@ -1,4 +1,4 @@
-import { LitElement, html, css, unsafeCSS } from "lit";
+import { LitElement, html, css, nothing, unsafeCSS } from "lit";
 import { cross } from "../utils/assets.js";
 import { expandBleed } from "../utils/bleed.js";
 import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
@@ -35,47 +35,53 @@ import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
  * @cssprop --paged-margin-bottom - Size of the bottom margin.
  * @cssprop --paged-margin-left - Size of the left margin.
  * @cssprop --paged-margin-right - Size of the right margin.
+ * @cssprop --paged-marks - The cascaded `marks` value, as written.
  */
 export class PagedPage extends LitElement {
-  /**
-   * Lit properties for the component.
-   *
-   * @property {string} name
-   *  The name of the page used in the `@page` rule and exposed as an attribute.
-   *  Auto-generated when `autoName` or `inject` is enabled.
-   *
-   * @property {number|null} index
-   *  Optional index for multi-page contexts.
-   *
-   * @property {string|null} width
-   *  Page width, e.g. `"210mm"`. Reflected so CSS `[width="..."]` selectors
-   *  and internal sizing work consistently.
-   *
-   * @property {string|null} height
-   *  Page height, e.g. `"297mm"`. Reflected so CSS `[height="..."]` selectors
-   *  and internal sizing work consistently.
-   */
-  static properties = {
-    name: { type: String, reflect: true },
-    index: { type: Number },
-    width: { type: String, reflect: true },
-    height: { type: String, reflect: true },
-    bleed: { type: String },
-    margin: { type: String },
-    marks: { type: String },
-    recto: { type: Boolean, reflect: true },
-    verso: { type: Boolean, reflect: true },
-    blank: { type: Boolean, reflect: true },
-    first: { type: Boolean, reflect: true },
-    autoName: { type: Boolean, reflect: true, attribute: "auto-name" },
-    inject: { type: Boolean, reflect: true },
-  };
+	/**
+	 * Lit properties for the component.
+	 *
+	 * @property {string} name
+	 *  The name of the page used in the `@page` rule and exposed as an attribute.
+	 *  Auto-generated when `autoName` or `inject` is enabled.
+	 *
+	 * @property {number|null} index
+	 *  Optional index for multi-page contexts.
+	 *
+	 * @property {string|null} width
+	 *  Page width, e.g. `"210mm"`. Reflected so CSS `[width="..."]` selectors
+	 *  and internal sizing work consistently.
+	 *
+	 * @property {string|null} height
+	 *  Page height, e.g. `"297mm"`. Reflected so CSS `[height="..."]` selectors
+	 *  and internal sizing work consistently.
+	 *
+	 * @property {string|null} marks
+	 *  The `marks` value, `none` or any of `crop` and `cross`. Reflected, and the
+	 *  only switch for the mark elements: `[marks~="crop" i]` selects pages
+	 *  with crop marks.
+	 */
+	static properties = {
+		name: { type: String, reflect: true },
+		index: { type: Number },
+		width: { type: String, reflect: true },
+		height: { type: String, reflect: true },
+		bleed: { type: String },
+		margin: { type: String },
+		marks: { type: String, reflect: true },
+		recto: { type: Boolean, reflect: true },
+		verso: { type: Boolean, reflect: true },
+		blank: { type: Boolean, reflect: true },
+		first: { type: Boolean, reflect: true },
+		autoName: { type: Boolean, reflect: true, attribute: "auto-name" },
+		inject: { type: Boolean, reflect: true },
+	};
 
-  /**
-   * Component-wide stylesheet defining layout, grid tracks, default margins,
-   * print behavior, and preview appearance.
-   */
-  static styles = css`
+	/**
+	 * Component-wide stylesheet defining layout, grid tracks, default margins,
+	 * print behavior, and preview appearance.
+	 */
+	static styles = css`
     *,
     * * {
       box-sizing: border-box;
@@ -198,6 +204,7 @@ export class PagedPage extends LitElement {
       display: contents;
     }
 
+    /* Marks are sized from the bleed, so a zero bleed leaves them no area. */
     .paged-crop {
       width: 100%;
       height: 100%;
@@ -283,87 +290,87 @@ export class PagedPage extends LitElement {
     }
   `;
 
-  #internals = null;
+	#internals = null;
 
-  /**
-   * Constructor initializes defaults.
-   */
-  constructor() {
-    super();
-    this.#internals = this.attachInternals?.() ?? null;
-    this.index = null;
-    this.width = null;
-    this.height = null;
-    this.name = "";
-    this.bleed = "0mm";
-    this.marks = "";
-    this.margin = "";
-    this.autoName = false;
-    this.inject = false;
-  }
+	/**
+	 * Constructor initializes defaults.
+	 */
+	constructor() {
+		super();
+		this.#internals = this.attachInternals?.() ?? null;
+		this.index = null;
+		this.width = null;
+		this.height = null;
+		this.name = "";
+		this.bleed = "0mm";
+		this.marks = null;
+		this.margin = "";
+		this.autoName = false;
+		this.inject = false;
+	}
 
-  /**
-   * Lifecycle: Runs when component is added to the DOM.
-   *
-   * - Ensures the element has a valid `name` attribute when `autoName` or
-   *   `inject` is enabled.
-   * - Injects a dynamic `@page` rule when `inject` is enabled.
-   */
-  connectedCallback() {
-    super.connectedCallback();
-    this.setAttribute("role", "none");
+	/**
+	 * Lifecycle: Runs when component is added to the DOM.
+	 *
+	 * - Ensures the element has a valid `name` attribute when `autoName` or
+	 *   `inject` is enabled.
+	 * - Injects a dynamic `@page` rule when `inject` is enabled.
+	 */
+	connectedCallback() {
+		super.connectedCallback();
+		this.setAttribute("role", "none");
 
-    // Auto-assign name if missing
-    if (this.autoName && (!this.hasAttribute("name") || !this.name?.trim())) {
-      this.name = `page-${crypto.randomUUID()}`;
-    }
+		// Auto-assign name if missing
+		if (this.autoName && (!this.hasAttribute("name") || !this.name?.trim())) {
+			this.name = `page-${crypto.randomUUID()}`;
+		}
 
-    if (!this.inject) return;
+		if (!this.inject) return;
 
-    if (!this.name?.trim()) this.name = `page-${crypto.randomUUID()}`;
-    // validate value for width and height
-    if (!this.width || !CSS.supports("width", this.width)) {
-      this.width = "8.5in";
-    }
-    if (!this.height || !CSS.supports("height", this.height)) {
-      this.height = "11in";
-    }
-    // calc() addition requires matching types, so normalize unitless zero to a length.
-    if (!this.bleed || this.bleed === "0") this.bleed = "0mm";
-    // Inject the @page rules
-    this.#injectPageStyles();
-  }
+		if (!this.name?.trim()) this.name = `page-${crypto.randomUUID()}`;
+		// validate value for width and height
+		if (!this.width || !CSS.supports("width", this.width)) {
+			this.width = "8.5in";
+		}
+		if (!this.height || !CSS.supports("height", this.height)) {
+			this.height = "11in";
+		}
+		// calc() addition requires matching types, so normalize unitless zero to a length.
+		if (!this.bleed || this.bleed === "0") this.bleed = "0mm";
+		// Inject the @page rules
+		this.#injectPageStyles();
+	}
 
-  /**
-   * Injects a dynamic stylesheet that defines a unique `@page <name>` rule
-   * and binds the host element to that page context.
-   *
-   * This is required because:
-   * - CSS variables cannot be used in `@page`
-   * - browsers do not always apply unnamed @page rules consistently
-   *
-   * @private
-   */
-  #injectPageStyles() {
-    let marginsBlock;
-    const bleed = expandBleed(this.bleed) ?? expandBleed("0mm");
+	/**
+	 * Injects a dynamic stylesheet that defines a unique `@page <name>` rule
+	 * and binds the host element to that page context.
+	 *
+	 * This is required because:
+	 * - CSS variables cannot be used in `@page`
+	 * - browsers do not always apply unnamed @page rules consistently
+	 *
+	 * @private
+	 */
+	#injectPageStyles() {
+		let marginsBlock;
+		const bleed = expandBleed(this.bleed) ?? expandBleed("0mm");
 
-    // add support for margins from the component?
-    if (!this.margin || (this.margin && !CSS.supports("margin", this.margin))) {
-      marginsBlock = css`
-        --paged-margin-top: 1in;
-        --paged-margin-right: 1in;
-        --paged-margin-bottom: 1in;
-        --paged-margin-left: 1in;
-      `;
-    } else {
-      marginsBlock = this.margin ? getMargin(this.margin) : "";
-    }
+		// add support for margins from the component?
+		if (!this.margin || (this.margin && !CSS.supports("margin", this.margin))) {
+			marginsBlock = css`
+				--paged-margin-top: 1in;
+				--paged-margin-right: 1in;
+				--paged-margin-bottom: 1in;
+				--paged-margin-left: 1in;
+			`;
+		} else {
+			marginsBlock = this.margin ? getMargin(this.margin) : "";
+		}
 
-    // console.log(marginsBlock);
-    const sheet = new CSSStyleSheet();
+		// console.log(marginsBlock);
+		const sheet = new CSSStyleSheet();
 
-    sheet.replaceSync(`
+		sheet.replaceSync(`
       @page ${this.name} {
          margin: 0;
          size: calc(${bleed.left} + ${this.width} + ${bleed.right})
@@ -384,98 +391,94 @@ export class PagedPage extends LitElement {
       }
     `);
 
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  }
+		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+	}
 
-  get pageArea() {
-    return this.renderRoot.querySelector(".page-area") ?? null;
-  }
+	get pageArea() {
+		return this.renderRoot.querySelector(".page-area") ?? null;
+	}
 
-  get contentArea() {
-    return this.querySelector(":scope > :not([slot])") ?? null;
-  }
+	get contentArea() {
+		return this.querySelector(":scope > :not([slot])") ?? null;
+	}
 
-  /**
-   * Returns the assigned `<paged-margins>` element or the default fallback.
-   *
-   * @returns {Element|null} The margins element, or `null` when unavailable.
-   */
-  get marginsArea() {
-    const slot = this.renderRoot?.querySelector("slot[name='margins']");
-    const assigned = slot?.assignedElements({ flatten: true }) ?? [];
-    return assigned.find((node) => node.localName === "paged-margins") ?? null;
-  }
+	/**
+	 * Returns the assigned `<paged-margins>` element or the default fallback.
+	 *
+	 * @returns {Element|null} The margins element, or `null` when unavailable.
+	 */
+	get marginsArea() {
+		const slot = this.renderRoot?.querySelector("slot[name='margins']");
+		const assigned = slot?.assignedElements({ flatten: true }) ?? [];
+		return assigned.find((node) => node.localName === "paged-margins") ?? null;
+	}
 
-  /**
-   * Wait for this page's Lit update, then its active margins component.
-   * Awaiting these updates leaves the main thread available; paint is not awaited.
-   *
-   * @returns {Promise<boolean>} This page's original Lit result: true if its
-   *   update scheduled no further update. Child results are not combined.
-   */
-  async getUpdateComplete() {
-    const result = await super.getUpdateComplete();
-    await this.marginsArea?.updateComplete;
-    return result;
-  }
+	/**
+	 * Wait for this page's Lit update, then its active margins component.
+	 * Awaiting these updates leaves the main thread available; paint is not awaited.
+	 *
+	 * @returns {Promise<boolean>} This page's original Lit result: true if its
+	 *   update scheduled no further update. Child results are not combined.
+	 */
+	async getUpdateComplete() {
+		const result = await super.getUpdateComplete();
+		await this.marginsArea?.updateComplete;
+		return result;
+	}
 
-  firstUpdated() {
-    this.dispatchEvent(
-      new CustomEvent("first-updated", { detail: null, bubbles: false }),
-    );
-  }
+	firstUpdated() {
+		this.dispatchEvent(
+			new CustomEvent("first-updated", { detail: null, bubbles: false }),
+		);
+	}
 
-  #setState(name, on) {
-    if (!this.#internals?.states) return;
-    if (on) this.#internals.states.add(name);
-    else this.#internals.states.delete(name);
-  }
+	#setState(name, on) {
+		if (!this.#internals?.states) return;
+		if (on) this.#internals.states.add(name);
+		else this.#internals.states.delete(name);
+	}
 
-  updated(changedProperties) {
-    if (changedProperties.has("blank")) this.#setState("blank", this.blank);
-    if (changedProperties.has("verso")) this.#setState("left", this.verso);
-    if (changedProperties.has("recto")) this.#setState("right", this.recto);
-    if (changedProperties.has("first")) this.#setState("first", this.first);
-  }
+	updated(changedProperties) {
+		if (changedProperties.has("blank")) this.#setState("blank", this.blank);
+		if (changedProperties.has("verso")) this.#setState("left", this.verso);
+		if (changedProperties.has("recto")) this.#setState("right", this.recto);
+		if (changedProperties.has("first")) this.#setState("first", this.first);
+	}
 
-  /**
-   * Renders the content area of the page.
-   *
-   * @returns {import("lit").TemplateResult}
-   */
-  render() {
-    const crossMarks = [];
-    const cropMarks = [];
+	/**
+	 * The crop and cross marks the `marks` keywords ask for.
+	 *
+	 * @returns {Array<import("lit").TemplateResult|typeof nothing>}
+	 */
+	#renderMarks() {
+		const marks = markKeywords(this.marks);
+		return [
+			marks.has("cross") ? html`
+					<div class="paged-cross" id="paged-cross-t">${cross}</div>
+					<div class="paged-cross" id="paged-cross-r">${cross}</div>
+					<div class="paged-cross" id="paged-cross-b">${cross}</div>
+					<div class="paged-cross" id="paged-cross-l">${cross}</div>` : nothing,
+			marks.has("crop") ? html`
+					<div class="paged-crop" id="paged-crop-t"></div>
+					<div class="paged-crop" id="paged-crop-r"></div>
+					<div class="paged-crop" id="paged-crop-b"></div>
+					<div class="paged-crop" id="paged-crop-l"></div>` : nothing,
+		];
+	}
 
-    if (this.marks?.includes("cross") && this.bleed != "0mm") {
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-t">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-r">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-b">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-l">${cross}</div>`,
-      );
-    }
-
-    if (this.marks?.includes("crop") && this.bleed != "0mm") {
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-t"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-r"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-b"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-l"></div>`);
-    }
-
-    return html`
-      <div class="sheet">
-        <div class="page-marks">${crossMarks} ${cropMarks}</div>
-        <div class="page-margins">
-          <slot name="margins">
-            <paged-margins
-              exportparts="margin-box, top, right, bottom, left,
+	/**
+	 * Renders the content area of the page.
+	 *
+	 * @returns {import("lit").TemplateResult}
+	 */
+	render() {
+		return html`
+			<div class="sheet">
+				<div class="page-marks">${this.#renderMarks()}</div>
+				<div class="page-margins">
+					<slot name="margins">
+						<paged-margins
+							exportparts="margin-box, top, right, bottom, left,
               margin-box-group, margin-box-group-top, margin-box-group-right,
               margin-box-group-bottom, margin-box-group-left,
               top-left-corner, top-left, top-center, top-right, top-right-corner,
@@ -483,30 +486,43 @@ export class PagedPage extends LitElement {
               right-top, right-middle, right-bottom,
               bottom-left-corner, bottom-left, bottom-center, bottom-right,
               bottom-right-corner"
-            >
-            	${MARGIN_BOXES.map((box) => html`<slot name=${box} slot=${box}></slot>`)}
-            </paged-margins>
-          </slot>
-        </div>
-        <div class="page-box">
-          <div class="page-area" part="page-area">
-            <slot></slot>
-          </div>
-        </div>
-      </div>
-    `;
-  }
+						>
+							${MARGIN_BOXES.map((box) => html`<slot name=${box} slot=${box}></slot>`)}
+						</paged-margins>
+					</slot>
+				</div>
+				<div class="page-box">
+					<div class="page-area" part="page-area">
+						<slot></slot>
+					</div>
+				</div>
+			</div>
+		`;
+	}
 }
 
 customElements.define("paged-page", PagedPage);
 
+/**
+ * Splits a `marks` value into its keywords.
+ * css-page-3 §7.2: `none | [ crop || cross ]`; keywords are ASCII
+ * case-insensitive, and the attribute splits on ASCII whitespace as `~=` does.
+ *
+ * @param {string|null} value - The `marks` attribute value.
+ * @returns {Set<string>} The lowercased keywords.
+ */
+function markKeywords(value) {
+	const lower = (value ?? "").replace(/[A-Z]/g, (c) => c.toLowerCase());
+	return new Set(lower.split(/[\t\n\f\r ]+/));
+}
+
 function getMargin(value) {
-  const lengths = value.trim().split(/\s+/);
-  const [top, right = top, bottom = top, left = right] = lengths;
-  return css`
-    --paged-margin-top: ${unsafeCSS(top)};
-    --paged-margin-right: ${unsafeCSS(right)};
-    --paged-margin-bottom: ${unsafeCSS(bottom)};
-    --paged-margin-left: ${unsafeCSS(left)};
-  `;
+	const lengths = value.trim().split(/\s+/);
+	const [top, right = top, bottom = top, left = right] = lengths;
+	return css`
+		--paged-margin-top: ${unsafeCSS(top)};
+		--paged-margin-right: ${unsafeCSS(right)};
+		--paged-margin-bottom: ${unsafeCSS(bottom)};
+		--paged-margin-left: ${unsafeCSS(left)};
+	`;
 }

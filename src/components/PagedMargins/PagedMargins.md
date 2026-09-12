@@ -30,6 +30,8 @@ combined.
 
 The paged-margins component renders a series of page-margin boxes. Content can be assigned through CSS, as defined in the standard, or the DOM, beyond the standard.
 
+A box renders its `::before` and its slotted content at the same position, so content assigned both ways overlaps: set `content: none` on a box filled from the DOM. Both follow the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets.
+
 #### CSS
 
 Content can be assigned with CSS through a combination of a `::part`-selector
@@ -300,6 +302,7 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 | \--paged-margin-right | length | 15mm | Size of the right margin |
 | \--paged-margin-bottom | length | 15mm | Size of the bottom margin |
 | \--paged-margin-left | length | 15mm | Size of the left margin |
+| \--paged-margin-vertical-position | percentage | 50% | Vertical position of a margin box's `::before` and slotted content, set on the box part: 0% top, 100% bottom. `left-top` and `right-top` default to 0%, `left-bottom` and `right-bottom` to 100%. |
 
 ---
 

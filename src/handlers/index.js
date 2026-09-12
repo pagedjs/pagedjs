@@ -1,4 +1,5 @@
 import { Fragmenter } from "@pagedjs/fragmentainers";
+import { PageCounter } from "./page-counter.js";
 
 /**
  * Paged.js handler classes, registered at import into Fragmenter.handlers.
@@ -7,6 +8,12 @@ import { Fragmenter } from "@pagedjs/fragmentainers";
  *
  * @type {Array<typeof import("@pagedjs/fragmentainers").LayoutHandler>}
  */
-export const pagedHandlers = [];
+export const pagedHandlers = [
+	PageCounter,
+];
 
 for (const Handler of pagedHandlers) Fragmenter.handlers.register(Handler);
+
+export {
+	PageCounter,
+};

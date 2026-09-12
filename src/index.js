@@ -10,6 +10,7 @@ export {
 	pagedHandlers,
 	Footnote,
 	PageCounter,
+	NamedStrings,
 } from "./handlers/index.js";
 
 export { PageLayout, PagedPreview, PrintStyleSheet, components };

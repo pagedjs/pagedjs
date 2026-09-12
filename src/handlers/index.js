@@ -2,6 +2,7 @@ import { Fragmenter } from "@pagedjs/fragmentainers";
 import { SourceFilters } from "./source-filters.js";
 import { Footnote } from "./footnote.js";
 import { PageCounter } from "./page-counter.js";
+import { NamedStrings } from "./named-strings.js";
 
 /**
  * Paged.js handler classes, registered at import into Fragmenter.handlers.
@@ -14,6 +15,7 @@ export const pagedHandlers = [
 	SourceFilters,
 	Footnote,
 	PageCounter,
+	NamedStrings,
 ];
 
 // SourceFilters must precede StyleResolver: scripts count as element siblings
@@ -28,4 +30,5 @@ export {
 	SourceFilters,
 	Footnote,
 	PageCounter,
+	NamedStrings,
 };

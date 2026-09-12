@@ -11,6 +11,7 @@ export {
 	SourceFilters,
 	Footnote,
 	PageCounter,
+	NamedStrings,
 } from "./handlers/index.js";
 
 export { PagedPreview, PrintStyleSheet, components };

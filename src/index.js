@@ -12,6 +12,7 @@ export {
 	PageCounter,
 	NamedStrings,
 	RunningElements,
+	TargetText,
 } from "./handlers/index.js";
 
 export { PageLayout, PagedPreview, PrintStyleSheet, components };

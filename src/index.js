@@ -11,6 +11,7 @@ export {
 	Footnote,
 	PageCounter,
 	NamedStrings,
+	RunningElements,
 } from "./handlers/index.js";
 
 export { PageLayout, PagedPreview, PrintStyleSheet, components };

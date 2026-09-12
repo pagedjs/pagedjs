@@ -2,6 +2,8 @@ import { Fragmenter, PageResolver } from "@pagedjs/fragmentainers";
 import { buildAtPageRules } from "../print-stylesheet/utils/buildAtPageRules.js";
 import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import "../components.js";
+// Registers the paged handler catalog, which every flow created here copies.
+import "../handlers/index.js";
 
 // `!important` outranks the publication's `body` rules, which reach the real
 // document body through the adopted PrintStyleSheet, and author sheets left in

@@ -39,7 +39,7 @@ for (const [css, size] of [
 test("page variables keep an unmatched media condition", async ({ page }) => {
 	const { width, sizes } = await pageVariables(page, `
 		@page { size: A5 }
-		@media print and (min-width: 99999px) { @page { size: A3 } }
+		@media print and (min-resolution: 999dppx) { @page { size: A3 } }
 	`);
 	expect(width).toContain("148mm");
 	expect(width).not.toContain("297mm");

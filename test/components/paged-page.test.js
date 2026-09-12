@@ -10,10 +10,10 @@ test.describe("PagedPage", () => {
 			try {
 				const { page } = await pageWithFragment({
 					"--paged-page": "4",
-					"--paged-string-first-title": "\"Chapter\"",
+					"--paged-string-title-first": "\"Chapter\"",
 				});
 				values.push(page.style.getPropertyValue("--paged-page"));
-				values.push(page.style.getPropertyValue("--paged-string-first-title"));
+				values.push(page.style.getPropertyValue("--paged-string-title-first"));
 			} finally {
 				document.body.replaceChildren();
 				document.head.querySelectorAll("style[data-test]").forEach((style) => {

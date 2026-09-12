@@ -14,6 +14,7 @@ export {
 	NamedStrings,
 	RunningElements,
 	TargetText,
+	TargetCounters,
 } from "./handlers/index.js";
 
 export { PagedPreview, PrintStyleSheet, components };

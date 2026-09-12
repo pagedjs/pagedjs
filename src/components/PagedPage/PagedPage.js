@@ -339,6 +339,11 @@ export class PagedPage extends LitElement {
   `;
 
 	#internals = null;
+	// The running element each margin box currently holds, so a re-run only
+	// touches the boxes whose selection actually changed.
+	#placedRunning = new Map();
+	#runningClones = new Map();
+	#placing = null;
 	#pageSheet = null;
 	#hasPageStates = false;
 
@@ -481,7 +486,8 @@ export class PagedPage extends LitElement {
 	}
 
 	/**
-	 * Wait for this page's Lit update, then its active margins component.
+	 * Wait for this page's Lit update, its active margins component, then the
+	 * placement of the running elements its margin boxes request.
 	 * Awaiting these updates leaves the main thread available; paint is not awaited.
 	 *
 	 * @returns {Promise<boolean>} This page's original Lit result: true if its
@@ -490,6 +496,7 @@ export class PagedPage extends LitElement {
 	async getUpdateComplete() {
 		const result = await super.getUpdateComplete();
 		await this.marginsArea?.updateComplete;
+		await this.#placing;
 		return result;
 	}
 
@@ -518,6 +525,78 @@ export class PagedPage extends LitElement {
 			const name = container.style.item(index);
 			if (name.startsWith("--paged-")) {
 				this.style.setProperty(name, container.style.getPropertyValue(name));
+			}
+		}
+		this.#queueRunningElements();
+	}
+
+	/**
+	 * Run placement after whatever run is already in flight.
+	 *
+	 * Placement is asynchronous and re-runs on every update, so two runs can
+	 * otherwise overlap and resolve the cascade out of order. Chaining also
+	 * leaves one promise for `getUpdateComplete` to await.
+	 */
+	#queueRunningElements() {
+		this.#placing = Promise.resolve(this.#placing).then(() =>
+			this.#placeRunningElements(),
+		);
+	}
+
+	/**
+	 * Slot the running element each margin box asked for.
+	 *
+	 * The box names its request in `--paged-running-element: <name> <mode>`,
+	 * written by the transformer from `content: element(name, mode)`. Reading it
+	 * from computed style is what lets the cascade choose the running element per
+	 * page.
+	 *
+	 * The boxes belong to `<paged-margins>`, which renders on its own schedule,
+	 * so a box has no computed style to read until that render completes.
+	 * Placement is re-run on every update because the request is cascaded: a
+	 * page-state rule such as `@page :first` only wins once the state is set.
+	 */
+	async #placeRunningElements() {
+		let running = this.contentArea?.runningElements;
+		if (!running || !Object.keys(running).length) {
+			for (const clone of this.#runningClones.values()) clone.remove();
+			this.#runningClones.clear();
+			this.#placedRunning.clear();
+			return;
+		}
+		let margins = this.marginsArea;
+		if (!margins) return;
+		if (margins.getRootNode() === this.renderRoot) {
+			// Running clones must stay in light DOM so publication selectors match.
+			margins = document.createElement("paged-margins");
+			margins.slot = "margins";
+			this.append(margins);
+		}
+		await margins.updateComplete;
+		if (margins !== this.marginsArea) return;
+		running = this.contentArea?.runningElements ?? {};
+
+		for (const box of Object.values(margins.marginBoxes)) {
+			if (!box) continue;
+			const name = box.id;
+			const request = getComputedStyle(box)
+				.getPropertyValue("--paged-running-element")
+				.trim();
+			const [element, mode = "first"] = request ? request.split(/\s+/) : [];
+			const node = element ? running[element]?.[mode] ?? null : null;
+
+			// Only a box this page filled itself is cleared, so margin content
+			// placed by anyone else survives a re-run.
+			const placed = this.#placedRunning.get(name) ?? null;
+			if (placed === node && (!node || this.#runningClones.get(name)?.parentNode === margins)) continue;
+			this.#placedRunning.set(name, node);
+			this.#runningClones.get(name)?.remove();
+			this.#runningClones.delete(name);
+			if (node) {
+				const clone = node.cloneNode(true);
+				clone.slot = name;
+				margins.append(clone);
+				this.#runningClones.set(name, clone);
 			}
 		}
 	}
@@ -566,6 +645,7 @@ export class PagedPage extends LitElement {
 		if (changedProps.has("verso")) this.#setState("left", this.verso);
 		if (changedProps.has("recto")) this.#setState("right", this.recto);
 		if (changedProps.has("first")) this.#setState("first", this.first);
+		this.#queueRunningElements();
 	}
 
 	/**
@@ -627,7 +707,7 @@ export class PagedPage extends LitElement {
 					></div>
 				</div>
 				<div class="page-margins">
-					<slot name="margins">
+					<slot name="margins" @slotchange=${this.#queueRunningElements}>
 						<paged-margins
 							exportparts="margin-box, top, right, bottom, left,
               margin-box-group, margin-box-group-top, margin-box-group-right,

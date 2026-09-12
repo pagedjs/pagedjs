@@ -69,3 +69,34 @@ test("retains standalone content access and opt-in page-name generation", async 
 	expect(result.name).toMatch(/^page-/);
 	expect(result).toMatchObject({ width: "8.5in", height: "11in", namesMatch: true });
 });
+
+test("running content uses native slots and clears only its own clones", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		await import("/src/components.js");
+		const root = document.createElement("paged-page");
+		const container = document.createElement("fragment-container");
+		root.append(container);
+		const margins = document.createElement("paged-margins");
+		margins.slot = "margins";
+		root.append(margins);
+		document.body.append(root);
+		await root.updateComplete;
+		root.marginsArea.marginBoxes.topLeft.style.setProperty("--paged-running-element", "header first");
+		const header = document.createElement("h1");
+		header.textContent = "Running title";
+		container.runningElements = { header: { first: header } };
+		root.requestUpdate();
+		await root.updateComplete;
+		const clone = root.querySelector("[slot='top-left']");
+		const placed = clone?.textContent;
+		const authored = document.createElement("span");
+		authored.slot = "top-left";
+		authored.textContent = "Authored title";
+		root.marginsArea.append(authored);
+		container.runningElements = {};
+		root.requestUpdate();
+		await root.updateComplete;
+		return { placed, cloneRemoved: !clone.isConnected, authoredKept: authored.parentElement === root.marginsArea };
+	});
+	expect(result).toEqual({ placed: "Running title", cloneRemoved: true, authoredKept: true });
+});

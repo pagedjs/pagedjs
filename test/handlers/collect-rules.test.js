@@ -134,4 +134,23 @@ test.describe("collectRules", () => {
 		});
 		expect(value).toEqual(["alpha", "beta", "gamma"]);
 	});
+
+	test("projects an element() request onto the margin-box component", async ({ page }) => {
+		const value = await page.evaluate(async () => {
+			await import("@pagedjs/fragmentainers/handlers.js");
+			const { CssTransformer } = await import("@pagedjs/css-transformer");
+			await import("/src/print-stylesheet/rules/index.js");
+			const { RunningElements } = await import("/src/handlers/running-elements.js");
+			const { collectRules } = await import("/src/print-stylesheet/utils/collectRules.js");
+			const transformer = new CssTransformer({ rules: collectRules([RunningElements]) });
+			const ast = await transformer.prepare(
+				"@top-center { content: element(title, last) }",
+			);
+			return transformer.generate(transformer.apply(ast));
+		});
+		expect(value).toBe(
+			"&::part(top-center),&>:where(paged-margins[slot=\"margins\"])::part(top-center){--paged-running-element:title last}" +
+			"&::part(top-center)::before,&>:where(paged-margins[slot=\"margins\"])::part(top-center)::before{content:\"\"}",
+		);
+	});
 });

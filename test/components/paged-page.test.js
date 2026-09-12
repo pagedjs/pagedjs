@@ -90,6 +90,31 @@ test.describe("PagedPage", () => {
 		expect(value).toBe("");
 	});
 
+	test("places nothing in a box that asked for no running element", async ({ page }) => {
+		const value = await page.evaluate(async () => {
+			await import("/src/components/PagedPage/PagedPage.js");
+			await import("/src/components/PagedMargins/PagedMargins.js");
+			const { settle, pageWithFragment } = await import("/test/fixtures/paged-page.js");
+			let value;
+			try {
+				const { page, container } = await pageWithFragment();
+				container.runningElements = { header: { first: document.createElement("h1") } };
+				page.appendChild(container);
+				await settle(page);
+				for (const { id: name } of Object.values(page.marginsArea.marginBoxes)) {
+					value = page.querySelector(`[slot="${name}"]`);
+				}
+			} finally {
+				document.body.replaceChildren();
+				document.head.querySelectorAll("style[data-test]").forEach((style) => {
+					style.remove();
+				});
+			}
+			return value;
+		});
+		expect(value).toBe(null);
+	});
+
 	test("settles its margins and their boxes within a single update", async ({ page }) => {
 		const values = await page.evaluate(async () => {
 			await import("/src/components/PagedPage/PagedPage.js");

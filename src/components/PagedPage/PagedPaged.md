@@ -88,7 +88,7 @@ combined.
 
 ### Page marks (crop & cross)
 
-The `marks` attribute is the only switch: mark elements render only when it lists `crop` or `cross`, and paint only when bleed > 0.
+The `marks` attribute is the only switch: mark elements render only when it lists `crop` or `cross`, and paint only when bleed > 0. In a preview, each page's attribute is set from its cascaded `@page` `marks` value.
 
 ```html
 <paged-page inject bleed="3mm" marks="crop cross">

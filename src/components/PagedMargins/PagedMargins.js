@@ -46,13 +46,13 @@ export class PagedMarginBox extends LitElement {
  * @slot - The content to be inserted into the margin
  */
 export class PagedMarginContent extends LitElement {
-  constructor() {
-    super();
-  }
+	constructor() {
+		super();
+	}
 
-  render () {
-    return html`<slot></slot>`;
-  }
+	render () {
+		return html`<slot></slot>`;
+	}
 }
 
 
@@ -174,11 +174,11 @@ export const MARGIN_BOXES = [
  *   `right-top` default to 0%, `left-bottom` and `right-bottom` to 100%.
  */
 export class PagedMargins extends LitElement {
-  constructor () {
-    super();
-  }
+	constructor () {
+		super();
+	}
 
-  static styles = css`
+	static styles = css`
     :host {
       --paged-margin-top: 15mm;
       --paged-margin-right: 15mm;
@@ -292,54 +292,54 @@ export class PagedMargins extends LitElement {
     #right-bottom {
       --paged-margin-vertical-position: 100%;
     }
-  `
+  `;
 
-  /**
+	/**
    * References to the PagedMarginBoxes within the component.
    *
    * @returns {null|PagedMarginsMarginBoxes}
    */
-  get marginBoxes () {
-    if (this.renderRoot) {
-      return {
-        topLeftCorner: this.renderRoot.querySelector('#top-left-corner') ?? null,
-        topLeft: this.renderRoot.querySelector('#top-left') ?? null,
-        topCenter: this.renderRoot.querySelector('#top-center') ?? null,
-        topRight: this.renderRoot.querySelector('#top-right') ?? null,
-        topRightCorner: this.renderRoot.querySelector('#top-right-corner') ?? null,
-        leftTop: this.renderRoot.querySelector('#left-top') ?? null,
-        leftMiddle: this.renderRoot.querySelector('#left-middle') ?? null,
-        leftBottom: this.renderRoot.querySelector('#left-bottom') ?? null,
-        rightTop: this.renderRoot.querySelector('#right-top') ?? null,
-        rightMiddle: this.renderRoot.querySelector('#right-middle') ?? null,
-        rightBottom: this.renderRoot.querySelector('#right-bottom') ?? null,
-        bottomLeftCorner: this.renderRoot.querySelector('#bottom-left-corner') ?? null,
-        bottomLeft: this.renderRoot.querySelector('#bottom-left') ?? null,
-        bottomCenter: this.renderRoot.querySelector('#bottom-center') ?? null,
-        bottomRight: this.renderRoot.querySelector('#bottom-right') ?? null,
-        bottomRightCorner: this.renderRoot.querySelector('#bottom-right-corner') ?? null
-      }
-    }
+	get marginBoxes () {
+		if (this.renderRoot) {
+			return {
+				topLeftCorner: this.renderRoot.querySelector("#top-left-corner") ?? null,
+				topLeft: this.renderRoot.querySelector("#top-left") ?? null,
+				topCenter: this.renderRoot.querySelector("#top-center") ?? null,
+				topRight: this.renderRoot.querySelector("#top-right") ?? null,
+				topRightCorner: this.renderRoot.querySelector("#top-right-corner") ?? null,
+				leftTop: this.renderRoot.querySelector("#left-top") ?? null,
+				leftMiddle: this.renderRoot.querySelector("#left-middle") ?? null,
+				leftBottom: this.renderRoot.querySelector("#left-bottom") ?? null,
+				rightTop: this.renderRoot.querySelector("#right-top") ?? null,
+				rightMiddle: this.renderRoot.querySelector("#right-middle") ?? null,
+				rightBottom: this.renderRoot.querySelector("#right-bottom") ?? null,
+				bottomLeftCorner: this.renderRoot.querySelector("#bottom-left-corner") ?? null,
+				bottomLeft: this.renderRoot.querySelector("#bottom-left") ?? null,
+				bottomCenter: this.renderRoot.querySelector("#bottom-center") ?? null,
+				bottomRight: this.renderRoot.querySelector("#bottom-right") ?? null,
+				bottomRightCorner: this.renderRoot.querySelector("#bottom-right-corner") ?? null
+			};
+		}
 
-    return null;
-  }
+		return null;
+	}
 
-  /**
-   * Wait for this component's Lit update, then its internal margin boxes in parallel.
-   * Awaiting these updates leaves the main thread available; paint is not awaited.
-   *
-   * @returns {Promise<boolean>} This component's original Lit result: true if its
-   *   update scheduled no further update. Box results are not combined.
-   */
-  async getUpdateComplete() {
-    const result = await super.getUpdateComplete();
-    const boxes = this.renderRoot?.querySelectorAll('paged-margin-box') ?? [];
-    await Promise.all(Array.from(boxes, (box) => box.updateComplete));
-    return result;
-  }
+	/**
+	 * Wait for this component's Lit update, then its internal margin boxes in parallel.
+	 * Awaiting these updates leaves the main thread available; paint is not awaited.
+	 *
+	 * @returns {Promise<boolean>} This component's original Lit result: true if its
+	 *   update scheduled no further update. Box results are not combined.
+	 */
+	async getUpdateComplete () {
+		const result = await super.getUpdateComplete();
+		const boxes = this.renderRoot?.querySelectorAll("paged-margin-box") ?? [];
+		await Promise.all([...boxes].map((box) => box.updateComplete));
+		return result;
+	}
 
-  render () {
-    return html`
+	render () {
+		return html`
       <paged-margin-box id="top-left-corner" part="margin-box top left corner top-left-corner">
         <slot name="top-left-corner"></slot>
       </paged-margin-box>
@@ -404,7 +404,7 @@ export class PagedMargins extends LitElement {
         <slot name="bottom-right-corner"></slot>
       </paged-margin-box>
     `;
-  }
+	}
 }
 
 customElements.define("paged-margin-content", PagedMarginContent);

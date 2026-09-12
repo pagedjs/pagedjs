@@ -6,5 +6,4 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 app.use(express.static(path.join(__dirname, "../../")));
-const port = Number(process.env.PAGED_SPEC_PORT ?? 9999);
-app.listen(port);
+app.listen(Number(process.env.PAGED_SPEC_PORT ?? 9999));

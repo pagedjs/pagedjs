@@ -98,7 +98,8 @@ class Counters extends Handler {
 			if (data.type && data.type === "Identifier") {
 				let name = data.name;
 
-				if (name === "page" || name.indexOf("target-counter-") === 0) {
+				// "none" is a keyword, not a counter: leave it for the browser.
+				if (name === "none" || name === "page" || name.indexOf("target-counter-") === 0) {
 					return;
 				}
 
@@ -153,6 +154,11 @@ class Counters extends Handler {
 			if (data.type && data.type === "Identifier") {
 				let name = data.name;
 				let whitespace, number, value;
+
+				// "none" is a keyword, not a counter: leave it for the browser.
+				if (name === "none") {
+					return;
+				}
 
 				if (item.next && item.next.data.type === "WhiteSpace") {
 					whitespace = item.next;

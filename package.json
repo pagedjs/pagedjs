@@ -16,8 +16,8 @@
     "./components.js": "./src/components.js"
   },
   "dependencies": {
-    "clear-cut": "^2.0.2",
     "@pagedjs/css-transformer": "github:pagedjs/css-transformer#main",
+    "clear-cut": "^2.0.2",
     "fragmentainers": "^0.0.7",
     "lit": "^3.3.2"
   },

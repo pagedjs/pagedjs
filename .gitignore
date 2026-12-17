@@ -3,8 +3,9 @@ node_modules
 dist
 lib
 __diff_output__
-specs/**/*.pdf
+test-results
 specs/temp
 .vscode
 docs/
 
+.playwright-mcp/

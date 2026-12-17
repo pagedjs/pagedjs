@@ -6,19 +6,29 @@ on:
   pull_request:
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v6
+      # The Dockerfile's fonts decide line breaks, and so page counts and footnote placement.
+      - run: docker build -t pagedmedia/pagedjs .
+
+      # src/ has lint errors that predate the ESLint 10 config; lint the harness until they're fixed.
+      - run: docker run --rm pagedmedia/pagedjs npx eslint specs eslint.config.js vite.config.js
+
+      - run: docker run --rm pagedmedia/pagedjs npm test
+
+      - run: |
+          # pwuser in the image and the runner user have different uids.
+          mkdir -p test-results && chmod 777 test-results
+          docker run --rm --ipc=host --user pwuser \
+            -v "$PWD/test-results:/home/pwuser/pagedjs/test-results" \
+            pagedmedia/pagedjs npm run specs
+
+      - uses: actions/upload-artifact@v6
+        if: failure()
         with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      # src/ has lint errors that predate the ESLint 10 config; lint the build config until they're fixed.
-      - run: npx eslint eslint.config.js vite.config.js
-
-      - run: npm run build
+          name: test-results
+          path: test-results/
+          retention-days: 7

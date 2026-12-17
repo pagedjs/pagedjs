@@ -23,26 +23,25 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
-    "chalk": "^5.2.0",
+    "@playwright/test": "1.66.0",
+    "chalk": "^5.6.0",
     "eslint": "^10.0.0",
-    "express": "^4.18.2",
+    "express": "^5.2.0",
     "globals": "^17.0.0",
-    "jest": "^30.0.0",
-    "jest-environment-jsdom": "^30.0.0",
-    "jest-image-snapshot": "^6.5.2",
-    "playwright-core": "^1.40.0",
+    "pdfjs-dist": "^5.7.284",
+    "serve": "^14.2.6",
     "vite": "^6.4.0"
   },
   "scripts": {
     "build": "vite build && vite build --mode polyfill",
     "start": "vite",
-    "test": "jest",
-    "specs": "npm run build && jest --config=specs/jest.config.js",
-    "lint": "eslint src specs",
+    "test": "playwright test --config test/playwright.config.js",
+    "specs": "npm run build && npx playwright test --config specs/playwright.config.js",
+    "lint": "eslint src test specs",
     "docker-build": "docker build -t pagedmedia/pagedjs .",
-    "docker-test": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host --user pwuser --security-opt 'seccomp=seccomp.json' -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm test",
-    "docker-specs": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm run specs",
-    "docker-update-specs": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm run specs -- -u"
+    "docker-test": "docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser pagedmedia/pagedjs npm test",
+    "docker-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" pagedmedia/pagedjs npm run specs",
+    "docker-update-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" pagedmedia/pagedjs npm run specs -- --update-snapshots=all"
   },
   "repository": {
     "type": "git",

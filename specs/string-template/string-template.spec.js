@@ -1,20 +1,14 @@
-const TIMEOUT = 10000; // Some book might take longer than this to renderer
+import { test, expect } from "../test_helpers/fixtures.js";
 
-describe("string-template", () => {
+
+test.describe("string-template", () => {
 	let page;
-
-	beforeAll(async () => {
+	test.beforeAll(async ({ loadPage }) => {
 		page = await loadPage("string-template/string-template.html");
-		return page.rendered;
-	}, TIMEOUT);
-
-	afterAll(async () => {
-		if (!DEBUG) {
-			await page?.close();
-		}
 	});
 
-	it("should generate preview from string template", async () => {
+
+	test("should generate preview from string template", async () => {
 		const headings = await page.$$eval("#preview .pagedjs_page_content h1", (elements) =>
 			elements.map((element) => element.textContent)
 		);

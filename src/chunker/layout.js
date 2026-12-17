@@ -147,9 +147,6 @@ class Layout {
 			if (node) {
 				this.hooks && this.hooks.layoutNode.trigger(node);
 
-				// Footnotes may change the bounds.
-				bounds = this.element.getBoundingClientRect();
-
 				// Check if the rendered element has a break set
 				// Remember the node but don't apply the break until we have laid
 				// out the rest of any parent content - this lets a table or divs
@@ -180,6 +177,11 @@ class Layout {
 				if (imgs.length) {
 					await this.waitForImages(imgs);
 				}
+
+				// Footnotes may change the bounds. Measure once, here, rather than
+				// after every appended node: reading the bounds forces a reflow, which
+				// makes laying out a long top level element quadratic.
+				bounds = this.element.getBoundingClientRect();
 
 				newBreakToken = this.findBreakToken(
 					wrapper,
@@ -221,7 +223,6 @@ class Layout {
 			let shallow = isContainer(node);
 
 			this.append(node, wrapper, source, breakToken, shallow);
-			bounds = this.element.getBoundingClientRect();
 
 			// Check whether layout has content yet.
 			if (!hasRenderedContent) {

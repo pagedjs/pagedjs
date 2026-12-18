@@ -4,7 +4,7 @@
 The **`paged-page`** component represents a printable page with full CSS-controlled geometry, dynamic `@page` sizing, bleed, page-marks, and integrated margin-box rendering via `<paged-margins>`.
 It is designed to work seamlessly with `<paged-margins>` but can also be used by itself.
 
-Each page instance auto-generates a unique `@page <name>` rule so that print and preview rendering stay synchronized.
+With `inject` enabled, each page instance creates an `@page <name>` rule so that print and preview rendering stay synchronized.
 
 - - -
 
@@ -12,55 +12,64 @@ Each page instance auto-generates a unique `@page <name>` rule so that print and
 
 A `<paged-page>` represents a single page:
 
-html
-
-Copy code
-
-`<paged-page>   <p>Your page content goes here.</p> </paged-page>`
+```html
+<paged-page>
+  <p>Your page content goes here.</p>
+</paged-page>
+```
 
 ### Page sizing
 
-html
+Standalone pages default to Letter (`8.5in` × `11in`) through `--paged-width`
+and `--paged-height`. The `width` and `height` properties default to `null`.
+With `inject` enabled, missing or invalid dimensions fall back to `8.5in` and
+`11in`; valid explicit dimensions are preserved. The `bleed` attribute adds bleed
+to the injected page size.
 
-Copy code
-
-`<paged-page width="148mm" height="210mm" bleed="3mm">   <p>A5 page with bleed.</p> </paged-page>`
+```html
+<paged-page inject width="148mm" height="210mm" bleed="3mm">
+  <p>A5 page with bleed.</p>
+</paged-page>
+```
 
 ### Custom page name
 
-html
-
-Copy code
-
-`<paged-page name="cover">   <h1>Cover Page</h1> </paged-page>`
+```html
+<paged-page name="cover">
+  <h1>Cover Page</h1>
+</paged-page>
+```
 
 CSS can target the page by name:
 
-css
-
-Copy code
-
-`@page cover {   size: 210mm 297mm;   margin: 0; }`
+```css
+@page cover {
+  size: 210mm 297mm;
+  margin: 0;
+}
+```
 
 ### Custom margins
 
 Override the default `<paged-margins>` by providing your own:
 
-html
-
-Copy code
-
-`<paged-page>   <paged-margins slot="margins">     <paged-margin-content slot="top-center">Header</paged-margin-content>   </paged-margins> </paged-page>`
+```html
+<paged-page>
+  <paged-margins slot="margins">
+    <paged-margin-content slot="top-center">Header</paged-margin-content>
+  </paged-margins>
+</paged-page>
+```
 
 ### Page marks (crop & cross)
 
 Marks only render when bleed > 0:
 
-html
-
-Copy code
-
-`<paged-page bleed="3mm" marks="crop cross">   <p>Printing with crop & cross marks.</p> </paged-page>`
+```html
+<paged-page bleed="3mm" marks="crop cross">
+  <p>Printing with crop & cross marks.</p>
+</paged-page>
+```
 
 - - -
 
@@ -69,10 +78,7 @@ Copy code
 Below is an SVG illustrating how `<paged-page>` constructs its layout:
 **Bleed → Margin → Page-Area**
 
-svg
-
-Copy code
-
+```svg
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="840" viewBox="0 0 600 840">
   <!-- Bleed area -->
   <rect x="20" y="20" width="560" height="800" fill="#ffe6e6" stroke="#cc0000" stroke-width="2"/>
@@ -89,6 +95,7 @@ Copy code
   <!-- Labels -->
   <text x="300" y="810" text-anchor="middle" font-size="16" fill="#333">paged-page layout: bleed → margins → page-area</text>
 </svg>
+```
 
 - - -
 
@@ -104,8 +111,8 @@ Copy code
 | --- | --- | --- | --- | --- |
 | name | name | string | auto-generated | Name used in `@page` rule; reflected. |
 | index | index | number \| null | null | Optional index for multi-page systems. |
-| width | width | string | `"210mm"` | Page width. |
-| height | height | string | `"297mm"` | Page height. |
+| width | width | string \| null | `null` | Page width; falls back to `"8.5in"` when `inject` is enabled. |
+| height | height | string \| null | `null` | Page height; falls back to `"11in"` when `inject` is enabled. |
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
 | marks | marks | string | `""` | `"crop"` and/or `"cross"`. |
@@ -143,8 +150,8 @@ _Additional parts come from the forwarded `<paged-margins>` element._
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| \--paged-width | length | 210mm | Internal page width including bleed. |
-| \--paged-height | length | 297mm | Internal page height including bleed. |
+| \--paged-width | length | 8.5in | Internal page width including bleed. |
+| \--paged-height | length | 11in | Internal page height including bleed. |
 | \--paged-bleed | length | 0mm | Bleed area around the page. |
 | \--paged-margin-top | length | Implementation default | Size of the top margin. |
 | \--paged-margin-right | length | Implementation default | Size of the right margin. |
@@ -157,27 +164,15 @@ When no valid `margin` attribute is provided, all margins default to **1in**.
 
 ## Behavior
 
-### Automatic `@page` rule injection
+### Optional `@page` rule injection
 
-Each `<paged-page>` instance installs its own:
+With `inject` enabled, each `<paged-page>` instance installs its own:
 
-css
-
-Copy code
-
-`@page <name> { size: … }`
+```css
+@page <name> { size: … }
+```
 
 This ensures print dimensions match the element’s rendered size.
-
-### Global print cleanup
-
-The component injects the following once:
-
-css
-
-Copy code
-
-`@media print {   body {     margin: 0 !important;     padding: 0 !important;   } }`
 
 ### Print marks
 

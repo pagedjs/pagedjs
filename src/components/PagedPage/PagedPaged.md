@@ -12,11 +12,11 @@ With `inject` enabled, each page instance creates an `@page <name>` rule so that
 
 A `<paged-page>` represents a single page:
 
-html
-
-Copy code
-
-`<paged-page>   <p>Your page content goes here.</p> </paged-page>`
+```html
+<paged-page>
+  <p>Your page content goes here.</p>
+</paged-page>
+```
 
 ### Page sizing
 
@@ -26,47 +26,50 @@ With `inject` enabled, missing or invalid dimensions fall back to `8.5in` and
 `11in`; valid explicit dimensions are preserved. The `bleed` attribute adds bleed
 to the injected page size.
 
-html
-
-Copy code
-
-`<paged-page inject width="148mm" height="210mm" bleed="3mm">   <p>A5 page with bleed.</p> </paged-page>`
+```html
+<paged-page inject width="148mm" height="210mm" bleed="3mm">
+  <p>A5 page with bleed.</p>
+</paged-page>
+```
 
 ### Custom page name
 
-html
-
-Copy code
-
-`<paged-page name="cover">   <h1>Cover Page</h1> </paged-page>`
+```html
+<paged-page name="cover">
+  <h1>Cover Page</h1>
+</paged-page>
+```
 
 CSS can target the page by name:
 
-css
-
-Copy code
-
-`@page cover {   size: 210mm 297mm;   margin: 0; }`
+```css
+@page cover {
+  size: 210mm 297mm;
+  margin: 0;
+}
+```
 
 ### Custom margins
 
 Override the default `<paged-margins>` by providing your own:
 
-html
-
-Copy code
-
-`<paged-page>   <paged-margins slot="margins">     <paged-margin-content slot="top-center">Header</paged-margin-content>   </paged-margins> </paged-page>`
+```html
+<paged-page>
+  <paged-margins slot="margins">
+    <paged-margin-content slot="top-center">Header</paged-margin-content>
+  </paged-margins>
+</paged-page>
+```
 
 ### Page marks (crop & cross)
 
 Marks only render when bleed > 0:
 
-html
-
-Copy code
-
-`<paged-page bleed="3mm" marks="crop cross">   <p>Printing with crop & cross marks.</p> </paged-page>`
+```html
+<paged-page bleed="3mm" marks="crop cross">
+  <p>Printing with crop & cross marks.</p>
+</paged-page>
+```
 
 - - -
 
@@ -75,10 +78,7 @@ Copy code
 Below is an SVG illustrating how `<paged-page>` constructs its layout:
 **Bleed → Margin → Page-Area**
 
-svg
-
-Copy code
-
+```svg
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="840" viewBox="0 0 600 840">
   <!-- Bleed area -->
   <rect x="20" y="20" width="560" height="800" fill="#ffe6e6" stroke="#cc0000" stroke-width="2"/>
@@ -95,6 +95,7 @@ Copy code
   <!-- Labels -->
   <text x="300" y="810" text-anchor="middle" font-size="16" fill="#333">paged-page layout: bleed → margins → page-area</text>
 </svg>
+```
 
 - - -
 
@@ -167,23 +168,11 @@ When no valid `margin` attribute is provided, all margins default to **1in**.
 
 With `inject` enabled, each `<paged-page>` instance installs its own:
 
-css
-
-Copy code
-
-`@page <name> { size: … }`
+```css
+@page <name> { size: … }
+```
 
 This ensures print dimensions match the element’s rendered size.
-
-### Global print cleanup
-
-The component injects the following once:
-
-css
-
-Copy code
-
-`@media print {   body {     margin: 0 !important;     padding: 0 !important;   } }`
 
 ### Print marks
 

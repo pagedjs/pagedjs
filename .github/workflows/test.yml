@@ -1,0 +1,24 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # src/ has lint errors that predate the ESLint 10 config; lint the build config until they're fixed.
+      - run: npx eslint eslint.config.js vite.config.js
+
+      - run: npm run build

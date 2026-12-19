@@ -33,6 +33,9 @@ import "../PagedMargins/PagedMargins.js";
  * @cssprop --paged-margin-bottom - Size of the bottom margin.
  * @cssprop --paged-margin-left - Size of the left margin.
  * @cssprop --paged-margin-right - Size of the right margin.
+ * @cssprop --paged-marks - The cascaded `marks` value, as written.
+ * @cssprop --paged-mark-crop - `1` shows crop marks, `0` hides them.
+ * @cssprop --paged-mark-cross - `1` shows cross marks, `0` hides them.
  */
 export class PagedPage extends LitElement {
   /**
@@ -60,7 +63,7 @@ export class PagedPage extends LitElement {
     height: { type: String, reflect: true },
     bleed: { type: String },
     margin: { type: String },
-    marks: { type: String },
+    marks: { type: String, reflect: true },
     recto: { type: Boolean, reflect: true },
     verso: { type: Boolean, reflect: true },
     blank: { type: Boolean, reflect: true },
@@ -81,6 +84,8 @@ export class PagedPage extends LitElement {
 
     :host {
       --paged-mark-color: black;
+      --paged-mark-crop: 0;
+      --paged-mark-cross: 0;
       --paged-auto-bleed: 0px;
       --paged-bleed: var(--paged-auto-bleed);
       --paged-bleed-top: var(--paged-bleed);
@@ -196,6 +201,40 @@ export class PagedPage extends LitElement {
       display: contents;
     }
 
+    /*
+      Outer-tree rules beat :host rules in the cascade, so marks cascaded
+      from @page win over the marks attribute.
+     */
+    :host([marks~="crop" i]) {
+      --paged-mark-crop: 1;
+    }
+
+    :host([marks~="cross" i]) {
+      --paged-mark-cross: 1;
+    }
+
+    .paged-crop,
+    .paged-cross {
+      display: none;
+    }
+
+    /*
+      Every element is a style container, so these query the mark's parent,
+      which inherits the flags from the host.
+     */
+    @container style(--paged-mark-crop: 1) {
+      .paged-crop {
+        display: block;
+      }
+    }
+
+    @container style(--paged-mark-cross: 1) {
+      .paged-cross {
+        display: block;
+      }
+    }
+
+    /* Marks are sized from the bleed, so a zero bleed leaves them no area. */
     .paged-crop {
       width: 100%;
       height: 100%;
@@ -294,7 +333,7 @@ export class PagedPage extends LitElement {
     this.height = null;
     this.name = "";
     this.bleed = "0mm";
-    this.marks = "";
+    this.marks = null;
     this.margin = "";
     this.autoName = false;
     this.inject = false;
@@ -442,34 +481,18 @@ export class PagedPage extends LitElement {
    * @returns {import("lit").TemplateResult}
    */
   render() {
-    const crossMarks = [];
-    const cropMarks = [];
-
-    if (this.marks?.includes("cross") && this.bleed != "0mm") {
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-t">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-r">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-b">${cross}</div>`,
-      );
-      crossMarks.push(
-        html`<div class="paged-cross" id="paged-cross-l">${cross}</div>`,
-      );
-    }
-
-    if (this.marks?.includes("crop") && this.bleed != "0mm") {
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-t"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-r"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-b"></div>`);
-      cropMarks.push(html`<div class="paged-crop" id="paged-crop-l"></div>`);
-    }
-
     return html`
       <div class="sheet">
-        <div class="page-marks">${crossMarks} ${cropMarks}</div>
+        <div class="page-marks">
+          <div class="paged-cross" id="paged-cross-t">${cross}</div>
+          <div class="paged-cross" id="paged-cross-r">${cross}</div>
+          <div class="paged-cross" id="paged-cross-b">${cross}</div>
+          <div class="paged-cross" id="paged-cross-l">${cross}</div>
+          <div class="paged-crop" id="paged-crop-t"></div>
+          <div class="paged-crop" id="paged-crop-r"></div>
+          <div class="paged-crop" id="paged-crop-b"></div>
+          <div class="paged-crop" id="paged-crop-l"></div>
+        </div>
         <div class="page-margins">
           <slot name="margins">
             <paged-margins

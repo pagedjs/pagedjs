@@ -16,6 +16,7 @@
     "./components.js": "./src/components.js"
   },
   "dependencies": {
+    "@pagedjs/css-transformer": "^0.1.2",
     "clear-cut": "^2.0.2",
     "css-tree": "^1.1.3",
     "event-emitter": "^0.3.5",

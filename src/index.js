@@ -8,6 +8,7 @@ export { Fragmenter, LayoutHandler } from "@pagedjs/fragmentainers";
 // take a specific handler's slot rather than only appending to the catalog.
 export {
 	pagedHandlers,
+	PageCounter,
 } from "./handlers/index.js";
 
 export { PagedPreview, PrintStyleSheet, components };

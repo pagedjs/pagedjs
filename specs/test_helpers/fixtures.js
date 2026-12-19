@@ -6,7 +6,7 @@ import "./pdf-snapshot.js";
 export { expect };
 
 export const test = base.extend({
-	// Playwright auto fixtures require an object pattern even without dependencies.
+	// Playwright fixture callbacks require an object pattern even without dependencies.
 	// eslint-disable-next-line no-empty-pattern
 	prepareTest: [async ({}, use, testInfo) => {
 		if (isExpectedFailure(testInfo.file, testInfo.title)) {
@@ -41,30 +41,27 @@ export const test = base.extend({
 					args[0] = `${path}: ${args[0]}`;
 				}
 				const type = msg.type();
-				let log;
-				if (type === "warning") {
-					log = console.warn;
-				} else {
-					// Mirror the page's console in the runner, including console.log.
-					// eslint-disable-next-line no-console
-					log = console[msg.type()];
-				}
-				if (log) {
-					log.apply(null, args);
-				}
+				if (type === "warning") console.warn(...args);
+				if (type === "error") console.error(...args);
 			});
 
-			await page.exposeFunction("onRendered", (msg) => {
-				renderedResolve(msg);
+			await page.exposeFunction("onRendered", (flow) => {
+				renderedResolve(flow);
 			});
 
 			await page.addInitScript(() => {
-				document.addEventListener("DOMContentLoaded", () => {
-					window.PagedPolyfill.on("rendered", (flow) => {
-						let msg = "Rendering " + flow.total + " pages took " + flow.performance + " milliseconds.";
-						window.onRendered(msg);
-					});
-				});
+				const configuredAfter = window.PagedConfig?.after;
+				window.PagedConfig = {
+					...window.PagedConfig,
+					settings: { interactive: false, ...window.PagedConfig?.settings },
+					async after(flow) {
+						await configuredAfter?.(flow);
+						await window.onRendered({
+							total: flow.total,
+							performance: flow.performance,
+						});
+					},
+				};
 			});
 
 			await page.goto(ORIGIN + "/specs/" + path, { waitUntil: "networkidle" });

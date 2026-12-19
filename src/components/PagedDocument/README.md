@@ -3,8 +3,10 @@
 The `<paged-document>` component contains `<paged-page>` elements in document
 order. It sets a zero-based `index` attribute on every element assigned to its
 default slot. It also sets `--paged-page-count`, which initializes the `pages`
-CSS counter. It assigns `first` to index 0, `recto` to even indexes, and `verso`
-to odd indexes.
+CSS counter. The property is registered as a non-inherited `<integer>`, so pages
+and their margin boxes see `0`; use `counter(pages)` to show the total. Pages
+whose states came from `setPageStates()` keep them; every other page gets
+`first` at index 0, `recto` at even indexes, and `verso` at odd indexes.
 
 ## Adding pages
 

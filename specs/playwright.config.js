@@ -7,7 +7,7 @@ const port = Number(process.env.PAGED_SPEC_PORT ?? 9999);
 
 export default defineConfig({
 	testDir: ".",
-	testMatch: "**/*.spec.js",
+	testMatch: ["**/*.spec.js"],
 	timeout: 10000,
 	globalTimeout: 600000,
 	forbidOnly: true,

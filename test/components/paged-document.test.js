@@ -72,4 +72,53 @@ test.describe("PagedDocument", () => {
 		expect(values[3]).toBe("0");
 		expect(values[4]).toBe("1");
 	});
+
+	test("assigns positional sides only to pages without resolved states", async ({ page }) => {
+		const values = await page.evaluate(async () => {
+			await import("/src/components/PagedPage/PagedPage.js");
+			await import("/src/components/PagedMargins/PagedMargins.js");
+			await import("/src/components/PagedDocument/PagedDocument.js");
+			function nextTask() {
+				return new Promise((resolve) => setTimeout(resolve, 0));
+			}
+			function sides(pages) {
+				return pages.map((pagedPage) => ({
+					first: pagedPage.matches(":state(first)"),
+					left: pagedPage.matches(":state(left)"),
+					right: pagedPage.matches(":state(right)"),
+				}));
+			}
+			const values = {};
+			try {
+				const pagedDocument = document.createElement("paged-document");
+				document.body.appendChild(pagedDocument);
+				await pagedDocument.updateComplete;
+				const first = pagedDocument.addPage();
+				const second = document.createElement("paged-page");
+				pagedDocument.appendChild(second);
+				const resolved = document.createElement("paged-page");
+				resolved.setPageStates({ verso: true });
+				pagedDocument.appendChild(resolved);
+				const third = pagedDocument.addPage();
+				await pagedDocument.updateComplete;
+				values.appended = sides(pagedDocument.pages);
+				first.remove();
+				await nextTask();
+				await pagedDocument.updateComplete;
+				values.reindexed = sides(pagedDocument.pages);
+				values.indexes = pagedDocument.pages.map((pagedPage) => pagedPage.getAttribute("index"));
+				values.positional = [second, third].map((pagedPage) => pagedPage.hasPageStates);
+			} finally {
+				document.body.replaceChildren();
+			}
+			return values;
+		});
+		const first = { first: true, left: false, right: true };
+		const left = { first: false, left: true, right: false };
+		const right = { first: false, left: false, right: true };
+		expect(values.appended).toEqual([first, left, left, left]);
+		expect(values.reindexed).toEqual([first, left, right]);
+		expect(values.indexes).toEqual(["0", "1", "2"]);
+		expect(values.positional).toEqual([false, false]);
+	});
 });

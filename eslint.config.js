@@ -41,11 +41,4 @@ export default [
 			],
 		},
 	},
-	{
-		// Legacy unit tests use Jest's describe/it/expect globals.
-		files: ["src/**/*.test.js"],
-		languageOptions: {
-			globals: globals.jest,
-		},
-	},
 ];

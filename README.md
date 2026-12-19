@@ -174,97 +174,70 @@ $ npm run build
 
 ## Testing
 
-Testing for Paged.js uses [Jest](https://facebook.github.io/jest/en/) but is split into Tests and Specs.
+Current-engine tests run in Chromium with [Playwright](https://playwright.dev).
 
 ### Tests
 
-Unit tests for Chunker and Polisher methods are run in node using JSDOM.
+Behavior tests under `test/`, one folder per `src/` area, load source modules
+directly through the browser import map. Every test gets a fresh page and treats
+browser errors as failures.
 
 ```bash
 npm test
 ```
 
+Use `PAGED_TEST_PORT` to override the behavior-test server port when running
+multiple checkouts at once.
+
 ### Specs
 
-Specs run a html file in Chrome (using puppeteer) to test against CSS specifications.
-
-They can also output a pdf and compare pages (one at a time) in that PDF with samples PDFs (saved as images).
-
-The PDF comparison tests depend on the `ghostscript` and the `ghostscript4js` package.
-
-It is recomend to run these in the Docker container below via:
-
-```bash
-npm run docker-specs
-```
-
-However if you'd like to run the specs outside of Docker, you'll need to install a local version of Ghostscript for your system according to https://www.npmjs.com/package/ghostscript4js#prerequisites
-
-For Mac you can install it with
-
-```bash
-brew install ghostscript
-```
-
-For Debian you can install it with
-
-```bash
-sudo apt-get install ghostscript
-sudo apt-get install libgs-dev
-```
-
-Now you can install the `ghostscript4js` library. For Linux you can optionally pass the location ghostscript was installed to in `GS4JS_HOME`.
-
-```bash
-GS4JS_HOME="/usr/lib/$(gcc -dumpmachine)" npm install ghostscript4js
-```
-
-To test the pdf output of specs, you'll need to build the library locally.
-
-```bash
-npm run build
-```
-
-Then run the jest tests in puppeteer.
+Browser specs use Playwright. This command builds the library and runs the specs:
 
 ```bash
 npm run specs
 ```
 
-To debug the results of a test in a browser you can add `NODE_ENV=debug`
+PDF comparisons print each spec and compare it with the committed baseline PDF
+in the spec's `__pdf_snapshots__` folder. Both PDFs are rendered page by page
+with pdf.js on every run, so only the PDFs are committed; a failed comparison
+attaches the expected, actual and diff images of each differing page to the
+report in `test-results/specs`. Baselines are generated in the Docker image,
+since fonts change the layout, so refresh them with `npm run docker-update-specs`
+(see below) and review the changed pages before committing. A baseline is only
+rewritten when its pages render differently.
+
+Known failures are listed in `specs/test_helpers/expected-failures.js` and run as
+`test.fail()`, so a fix shows up as an unexpected pass.
+
+### Lint
 
 ```bash
-NODE_ENV=debug npm run specs
-```
-
-To update the stored pdf images you can run
-
-```bash
-npm run specs -- --updateSnapshot
+npm run lint
 ```
 
 ### Docker
 
-A `pagedmedia/pagedjs` docker image contains all the dependencies needed to run the `pagedjs` development server, as well as the pdf comparison tests.
-
-To build the image run
-
-```bash
-docker build -t pagedmedia/pagedjs .
-```
-
-By default the container will run the development server with `npm start`
+The Docker image supplies the matching Playwright browsers, system dependencies,
+and fonts. Dependencies are installed from the lockfile with `npm ci`.
 
 ```bash
-docker run -it -p 9090:9090 pagedmedia/pagedjs
+npm run docker-build
+npm run docker-test
+npm run docker-specs
 ```
 
-The tests and specs can be run within the container by passing a `seccomp` file for Chrome and running `npm test`
+The specs commands mount `specs` and `test-results`, so regenerated baselines and
+test artifacts are written back to the host. Regenerate the baselines with:
 
 ```bash
-docker run -it --security-opt 'seccomp=seccomp.json' pagedmedia/pagedjs npm test && npm run specs
+npm run docker-update-specs
 ```
 
+To run the development server:
+
+```bash
+docker run --rm -p 9090:9090 pagedmedia/pagedjs
+```
 
 ## License
 

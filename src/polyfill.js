@@ -1,3 +1,4 @@
+import "./handlers/index.js";
 import * as Paged from "./index.js";
 
 window.Paged = Paged;

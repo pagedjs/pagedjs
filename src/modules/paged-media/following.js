@@ -31,11 +31,11 @@ class Following extends Handler {
 			let declarations = csstree.generate(ruleNode.block);
 			declarations = declarations.replace(/[{}]/g, "");
 
-			let uuid = "following-" + UUID();
-
+			// Each selector gets its own id: declarations appended later for one
+			// selector of a list must not reach elements matched by the others.
 			selector.split(",").forEach((s) => {
 				if (!this.selectors[s]) {
-					this.selectors[s] = [uuid, declarations];
+					this.selectors[s] = ["following-" + UUID(), declarations];
 				} else {
 					this.selectors[s][1] = `${this.selectors[s][1]};${declarations}`;
 				}

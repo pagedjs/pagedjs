@@ -63,11 +63,16 @@ Override the default `<paged-margins>` by providing your own:
 
 ### Margin slots
 
-Margin content belongs in the named slots of `<paged-margins slot="margins">`.
-Its children stay in light DOM so publication selectors can style them.
-After `await page.updateComplete`, use `page.marginsArea.marginBoxes.topCenter`
-to access a box, and native DOM operations on the margins component to manage
-its content. `PagedPage` exposes only the `margins` slot for this component.
+A child of the page with a margin-box name as its `slot` renders in that box of
+the default margins:
+
+```html
+<paged-page>
+  <span slot="top-center">Header</span>
+</paged-page>
+```
+
+With custom margins, slot the content on the `<paged-margins>` instead.
 
 ### Update completion
 

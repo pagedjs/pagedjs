@@ -277,4 +277,4 @@ docker run -it --security-opt 'seccomp=seccomp.json' pagedmedia/pagedjs npm test
 
 ## Licence
 
-MIT License (MIT), which you can read [here](https://github.com/pagedjs/pagedjs-cli?tab=MIT-1-ov-file)
+MIT License (MIT), which you can read [here](LICENSE.md)

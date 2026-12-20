@@ -3,9 +3,7 @@
 
 	<head>
 		<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
-		<title>
-			string set specs </title>
-		<script src="../../../dist/paged.polyfill.js"></script>
+		<title>String template</title>
 		<style>
 			:root {
 				font-size: 18px;
@@ -37,6 +35,7 @@
 
 			p {
 				line-height: 22px;
+				break-inside: avoid;
 			}
 
 			h1 {
@@ -46,10 +45,8 @@
 			}
 		</style>
 		<script>
-			window.addEventListener("load", previewPDF);
-
-			function previewPDF () {
-				const TEMPLATE = `
+			window.PagedConfig = {
+				content: `
 					<section>
 						<b>Title</b>
 						<h1>aaa</h1>
@@ -62,14 +59,13 @@
 							Nulla dignissim pellentesque magna ac maximus. Integer id tincidunt erat. Sed elementum posuere augue, quis pharetra
 							mi vehicula in.
 						</p>
-					</section>`;
-
-				const preview = document.querySelector("#preview");
-				const polisher = new Paged.Polisher();
-				const chunker = new Paged.Chunker(TEMPLATE, preview);
-				Paged.initializeHandlers(chunker, polisher);
-			}
+					</section>`,
+				before: () => {
+					window.PagedConfig.renderTo = document.querySelector("#preview");
+				}
+			};
 		</script>
+		<script src="../../../dist/paged.polyfill.js"></script>
 	</head>
 
 	<body>

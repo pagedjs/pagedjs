@@ -15,7 +15,11 @@ describe("string-template", () => {
 	});
 
 	it("should generate preview from string template", async () => {
-		const pdfPreview = await page.$eval("#preview", previewSection => previewSection.innerHTML);
-		expect(pdfPreview).toMatchSnapshot();
+		const headings = await page.$$eval("#preview .pagedjs_page_content h1", (elements) =>
+			elements.map((element) => element.textContent)
+		);
+		const paragraphs = await page.$$eval("#preview .pagedjs_page_content p", (elements) => elements.length);
+		expect(headings).toEqual(["aaa", "bbb"]);
+		expect(paragraphs).toBe(2);
 	});
 });

@@ -7,9 +7,9 @@ Paged.js is an open-source library to display paginated content in the browser a
 
 It contains a set of handlers for CSS transformations and fragmented layout which polyfill the [Paged Media](https://www.w3.org/TR/css-page-3/) and [Generated Content](https://www.w3.org/TR/css-gcpm-3/) CSS modules, along with hooks to create new handlers for custom properties.
 
-The currently supported properties can be found on [the pagedjs website](https://pagedjs.org/documentation/cheatsheet/).
+The currently supported properties can be found on [the pagedjs website](https://pagedjs.org/en/documentation/14-supported-feature-of-the-w3c-specifications/).
 
-A quick overview to getting started with Paged Media CSS and Paged.js is available on [pagedjs.org/documentation](https://pagedjs.org/documentation/).
+A quick overview to getting started with Paged Media CSS and Paged.js is available on [pagedjs.org/en/documentation](https://pagedjs.org/en/documentation/).
 
 ## NPM Module
 ```sh
@@ -84,9 +84,9 @@ Examples:
 
 ### CLI
 
-Command line interface to render out PDFs of HTML files using Puppeteer: [https://pagedjs.org/documentation/2-getting-started-with-paged.js/#command-line-version](https://pagedjs.org/documentation/2-getting-started-with-paged.js/#command-line-version).
+Command line interface to render out PDFs of HTML files using Puppeteer: [https://github.com/pagedjs/pagedjs-cli](https://github.com/pagedjs/pagedjs-cli).
 
-## Modules
+## Module
 
 Modules are groups of handlers for that apply the layout and styles of a CSS module, such as Generated Content.
 
@@ -143,6 +143,15 @@ onBreakToken(breakToken, overflow, rendered)
 afterOverflowRemoved(removed, rendered)
 beforeRenderResult(breakToken, pageWrapper)
 ```
+
+## How Pagedjs processes content
+
+Chunker.flow()\
+└── Chunker.render() -> Looping through all pages\
+└──── Chunker.layout*() -> Handles overflowing pages, adding new ones\
+└────── Page.layout() -> Creates new Layout and waits for new Breaktoken\
+└──────── Layout.renderTo() -> Iterates through nodes\
+└────────── Layout.findBreakToken() -> Tries to find overflow/breaktoken
 
 ## Setup
 Install dependencies
@@ -265,22 +274,6 @@ The tests and specs can be run within the container by passing a `seccomp` file 
 docker run -it --security-opt 'seccomp=seccomp.json' pagedmedia/pagedjs npm test && npm run specs
 ```
 
-## Sponsorship ✨
-
-The Coko Foundation has two staff members dedicated part time to Paged.js.  The total cost is about 80k USD a year -- this isn't easily maintained by Coko as it is paid via the surplus from custom platform builds (all open source since Coko is a not-for-profit entity).
-
-Join those sponsoring this project to support and maintain Paged.js.  If you benefit from the library, or are using it in a commercial product or service, contribute today so that we can continue to deliver a quality tool for web-based document pagination.  If you contribute at least $50 a month, create a pull request to add your name to the project sponsors listed below.
-
-[<img src="assets/donate.svg" height="50">](https://us.commitchange.com/nonprofits/5726/donate?offsite=t&=undefined&offsite=t&custom_amounts=5,10,25,50,100,200,1000&origin=https://pagedjs.org/)
-
-<a href="https://coko.foundation/"><img src="assets/coko.svg" height="100" /></a>
-
-<a href="https://www.sparkfish.com/open-source/"><img src="assets/sparkfish.svg" height="25" /></a>
-
-## Contributors
-
-### Core team
-The core team behind paged.js includes [Adam Hyde](https://adamhyde.net), [Julie Blanc](http://julie-blanc.fr/), [Fred Chasen](http://fchasen.com/) & Julien Taquet.
 
 ## Licence
 

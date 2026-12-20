@@ -1,0 +1,55 @@
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing: npm exchanges the OIDC token for a publish credential.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+
+      # A poisoned cache entry would end up in the published dist.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Check tag matches package version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      # `npm stage` needs npm 12; Node 24 bundles npm 11.
+      - run: npm install -g npm@12
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # Prereleases go to their identifier's dist-tag: 0.6.0-alpha.1 → alpha.
+      - name: Stage publish
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ "$version" != *-* ]]; then
+            npm stage publish
+            exit 0
+          fi
+          tag="${version#*-}"
+          tag="${tag%%.*}"
+          case "$tag" in
+            alpha|beta|rc) npm stage publish --tag "$tag" ;;
+            *)
+              echo "::error::Prerelease '${tag}' is not alpha, beta or rc"
+              exit 1
+              ;;
+          esac

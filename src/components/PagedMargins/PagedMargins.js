@@ -83,6 +83,29 @@ export class PagedMarginContent extends LitElement {
  */
 
 /**
+ * The sixteen page-margin boxes, in spec order (css-page-3 §5).
+ * https://www.w3.org/TR/css-page-3/#margin-boxes
+ */
+export const MARGIN_BOXES = [
+	"top-left-corner",
+	"top-left",
+	"top-center",
+	"top-right",
+	"top-right-corner",
+	"left-top",
+	"left-middle",
+	"left-bottom",
+	"right-top",
+	"right-middle",
+	"right-bottom",
+	"bottom-left-corner",
+	"bottom-left",
+	"bottom-center",
+	"bottom-right",
+	"bottom-right-corner",
+];
+
+/**
  * `<paged-margins>` - A css-controlable component the renders the page-margin boxes.
  * Content can be inserted through the relevant parts and a ::before, or after. Or, by
  * inserting nodes into the relevant slots. Consider using the `<paged-margin-content>`

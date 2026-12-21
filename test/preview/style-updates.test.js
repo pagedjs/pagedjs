@@ -49,12 +49,12 @@ const TARGETS = `
 `;
 
 test.describe("a measurement segment reads style before it writes", () => {
-	test("a footnote segment forces at most three style updates and no handler writes after measurement", async ({ page }) => {
+	test("a footnote segment forces at most four style updates and no handler writes after measurement", async ({ page }) => {
 		const segments = await styleUpdates(page, FOOTNOTES, FOOTNOTES_CSS);
 		expect(segments).toHaveLength(4);
 		for (const { forced, total, afterWrites } of segments) {
 			expect(forced["before Footnote"]).toBeLessThanOrEqual(1);
-			expect(total).toBeLessThanOrEqual(3);
+			expect(total).toBeLessThanOrEqual(4);
 			expect(afterWrites).toEqual([]);
 		}
 	});

@@ -332,7 +332,7 @@ test("replaces the content of each page from a number that wraps a line on, insi
 	const pages = result.events.filter(({ type }) => type === "page");
 	expect(pages.map(({ page }) => page)).toEqual([0, 1, 2, 3, 4, 5]);
 	expect(pages.slice(0, 5).map(({ view }) => view.text)).toEqual([
-		`BB AAAAA${WRAP_LINES(1, 4)}`, WRAP_LINES(5, 10), WRAP_LINES(11, 16), WRAP_LINES(17, 22), WRAP_LINES(23, 28),
+		`BB AAAAA1${WRAP_LINES(1, 4)}`, WRAP_LINES(5, 10), WRAP_LINES(11, 16), WRAP_LINES(17, 22), WRAP_LINES(23, 28),
 	]);
 	expect(pages[0].view.calls).toEqual(["fn-0=1"]);
 	const changes = result.events.filter(({ type }) => type === "pagechange");
@@ -344,7 +344,7 @@ test("replaces the content of each page from a number that wraps a line on, insi
 	expect(result.final.map(({ page }) => page)).toEqual([0, 1, 2, 3, 4, 5]);
 	expect(result.final.slice(0, 5).map(({ sameContainer }) => sameContainer)).toEqual(Array(5).fill(false));
 	expect(result.final.map(({ view }) => view.text)).toEqual([
-		`BB AAAAA${WRAP_LINES(1, 3)}`, WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 21), WRAP_LINES(22, 27), WRAP_LINES(28, 30),
+		`BB AAAAA10${WRAP_LINES(1, 3)}`, WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 21), WRAP_LINES(22, 27), WRAP_LINES(28, 30),
 	]);
 	expect(result.final[0].view.calls).toEqual(["fn-0=10"]);
 	expect(result.final[0].view.notes).toEqual(["fn-0=10"]);
@@ -468,7 +468,7 @@ for (const method of ["preview", "render"]) {
 		const result = await settledPages(page, html, `${WRAP.css} .mark { string-set: title attr(data-title); }`, method);
 		// The layout composed first ends each page a line later: its fifth page holds line 28.
 		expect(result.final.map(({ text }) => text)).toEqual([
-			"BBAAAAA1.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 21), WRAP_LINES(22, 27), WRAP_LINES(28, 30),
+			"BBAAAAA101.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 21), WRAP_LINES(22, 27), WRAP_LINES(28, 30),
 		]);
 		expect(result.final.map(({ start, first }) => `${start} ${first}`)).toEqual([
 			"\"\" \"\"", "\"\" \"\"", "\"\" \"\"", "\"\" \"T20\"", "\"T20\" \"T20\"", "\"T20\" \"T28\"",
@@ -485,7 +485,7 @@ for (const method of ["preview", "render"]) {
 		`;
 		const result = await settledPages(page, html, css, method);
 		expect(result.final.map(({ text }) => text)).toEqual([
-			"BBAAAAA1.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 20), WRAP_LINES(21, 25), WRAP_LINES(26, 30),
+			"BBAAAAA101.2.3.", WRAP_LINES(4, 9), WRAP_LINES(10, 15), WRAP_LINES(16, 20), WRAP_LINES(21, 25), WRAP_LINES(26, 30),
 		]);
 		expect(result.final.map(({ running }) => running)).toEqual([null, null, null, null, "T20", "T20"]);
 	});

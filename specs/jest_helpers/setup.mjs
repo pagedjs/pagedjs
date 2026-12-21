@@ -2,7 +2,6 @@ import chalk from "chalk";
 // import puppeteer from "puppeteer";
 import { chromium } from "playwright-core";
 import fs from "fs";
-import mkdirp from "mkdirp";
 import path from "path";
 import express from "express";
 import { WS_ENDPOINT_PATH, DIR, DEBUG, CI, PORT } from "./constants.js";
@@ -30,6 +29,6 @@ export default async function() {
 		args: args
 	});
 	global.browser = browser;
-	mkdirp.sync(DIR);
+	fs.mkdirSync(DIR, { recursive: true });
 	fs.writeFileSync(WS_ENDPOINT_PATH, browser.wsEndpoint());
 }

@@ -1,6 +1,6 @@
 export default {
 	testMatch: ["**/?(*.)(spec).js?(x)"],
-	globalSetup: "./jest_helpers/setup.js",
+	globalSetup: "./jest_helpers/setup.mjs",
 	globalTeardown: "./jest_helpers/teardown.js",
 	testEnvironment: "./jest_helpers/puppeteer_environment.js",
 	setupFilesAfterEnv: ["./jest_helpers/setup_tests.js"],

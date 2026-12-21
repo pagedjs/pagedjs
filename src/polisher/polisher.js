@@ -11,8 +11,10 @@ class Polisher {
 	/**
 	 * Creates a new Polisher instance.
 	 * @param {boolean} [setup=true] - Whether to immediately run setup.
+	 * @param {string} [cspNonce] - CSP nonce for generated style elements.
 	 */
-	constructor(setup) {
+	constructor(setup, cspNonce) {
+		this.cspNonce = cspNonce;
 		/** @type {Sheet[]} */
 		this.sheets = [];
 
@@ -46,6 +48,9 @@ class Polisher {
 	setup() {
 		this.base = this.insert(baseStyles);
 		this.styleEl = document.createElement("style");
+		if (this.cspNonce) {
+			this.styleEl.setAttribute("nonce", this.cspNonce);
+		}
 		document.head.appendChild(this.styleEl);
 		this.styleSheet = this.styleEl.sheet;
 		return this.styleSheet;
@@ -71,7 +76,11 @@ class Polisher {
 				}
 			} else {
 				urls.push(source);
-				f = request(source).then((response) => response.text());
+				f = request(source, {
+					headers: {
+						Accept: "text/css",
+					}
+				}).then((response) => response.text());
 			}
 
 			fetched.push(f);
@@ -129,6 +138,9 @@ class Polisher {
 		let head = document.querySelector("head");
 		let style = document.createElement("style");
 		style.setAttribute("data-pagedjs-inserted-styles", "true");
+		if (this.cspNonce) {
+			style.setAttribute("nonce", this.cspNonce);
+		}
 		style.appendChild(document.createTextNode(text));
 		head.appendChild(style);
 		this.inserted.push(style);

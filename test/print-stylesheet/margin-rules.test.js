@@ -33,7 +33,7 @@ for (const supplied of [false, true]) {
 					}
 					document.body.append(host);
 					await host.updateComplete;
-					const margins = host.marginsArea;
+					const margins = host.marginsArea ?? host;
 					const box = margins.marginBoxes.topCenter;
 					const style = getComputedStyle(box);
 					results.push({

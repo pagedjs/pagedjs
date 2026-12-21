@@ -59,7 +59,7 @@ A child of the page with a margin-box name as its `slot` renders in that box:
 
 ### Custom margins
 
-Override the default `<paged-margins>` by providing your own and assign it to the slot `margins`:
+Replace the page's own margin boxes by providing a `<paged-margins>` and assign it to the slot `margins`:
 
 ```html
 <paged-page>
@@ -121,7 +121,7 @@ Note: marks render only when the bleed is bigger than 0.
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
 | marks | marks | string \| null | `null` | Defines which marks are displayed. Valid values are: `"crop"`, `"cross"` or `"crop cross"`; reflected. |
-| marginBoxNames | margin-boxes | string \| null | `null` | Passed to the default `<paged-margins>`: when set, only the listed margin boxes render. A preview sets it per page to the boxes whose cascaded `content` is not `none` or `normal` (css-page-3 §5.2), those with a slotted child, and those a stylesheet styles through `::part()`. |
+| marginBoxNames | margin-boxes | string \| null | `null` | When set, only the listed margin boxes of the page's own render. A preview sets it per page to the boxes whose cascaded `content` is not `none` or `normal` (css-page-3 §5.2), those with a slotted child, and those a stylesheet styles through `::part()`. |
 
 ---
 
@@ -138,7 +138,7 @@ Note: marks render only when the bleed is bigger than 0.
 | Slot | Type | Default | Description |
 | --- | --- | --- | --- |
 | _(default)_ | Element | — | Main page content, placed inside the page-area. |
-| margins | Element | `<paged-margins>` | Slot to insert custom margins; replaces default paged-margins component. |
+| margins | Element | `<paged-margins>` | Slot to insert custom margins; replaces the page's own margin boxes. |
 
 ---
 
@@ -148,7 +148,7 @@ Note: marks render only when the bleed is bigger than 0.
 | --- | --- |
 | page-area | The main printable content region inside margins. |
 
-_Additional parts come from the forwarded `<paged-margins>` element._
+_The page renders its own margin boxes, so the `<paged-margins>` parts and slots below apply to `<paged-page>` directly; `marginBoxes` returns them, in the record shape `<paged-margins>.marginBoxes` has, or those of a slotted `<paged-margins>`, which `marginsArea` returns (null otherwise)._
 
 ---
 

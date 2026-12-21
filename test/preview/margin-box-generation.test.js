@@ -23,7 +23,7 @@ test("each page lists the margin boxes its @page cascade generates", async ({ pa
 		);
 		const output = previewer.pages.map((pagedPage) => ({
 			attribute: pagedPage.getAttribute("margin-boxes"),
-			rendered: [...pagedPage.marginsArea.shadowRoot.querySelectorAll("paged-margin-box")].map((box) => box.id),
+			rendered: [...pagedPage.shadowRoot.querySelectorAll("paged-margin-box")].map((box) => box.id),
 		}));
 		previewer.destroy();
 		return output;
@@ -49,7 +49,7 @@ test("keeps the box a running element is slotted into", async ({ page }) => {
 		const previewer = new PagedPreview();
 		await previewer.preview("<h1>Running</h1><p>Body</p>", [{ css }], document.body);
 		const [pagedPage] = previewer.pages;
-		const box = pagedPage.marginsArea.marginBoxes.topCenter;
+		const box = pagedPage.marginBoxes.topCenter;
 		const output = {
 			attribute: pagedPage.getAttribute("margin-boxes"),
 			slotted: box?.slottedElements.map((element) => element.textContent),
@@ -71,7 +71,7 @@ test("keeps a box styled through ::part() outside @page", async ({ page }) => {
 		const previewer = new PagedPreview();
 		await previewer.preview("<p>Body</p>", [{ css }], document.body);
 		const [pagedPage] = previewer.pages;
-		const box = pagedPage.marginsArea.marginBoxes.bottomRight;
+		const box = pagedPage.marginBoxes.bottomRight;
 		const output = {
 			attribute: pagedPage.getAttribute("margin-boxes"),
 			background: box && getComputedStyle(box).backgroundColor,

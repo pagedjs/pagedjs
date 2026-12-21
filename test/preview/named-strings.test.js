@@ -213,7 +213,7 @@ test.describe("named strings through the preview", () => {
 			);
 			const pagedPage = previewer.pages[0];
 			await pagedPage.updateComplete;
-			const margins = pagedPage.marginsArea;
+			const margins = pagedPage.marginsArea ?? pagedPage;
 			await margins.updateComplete;
 			const box = margins.shadowRoot.querySelector("#top-center");
 			const value = getComputedStyle(box, "::before").content;
@@ -241,7 +241,7 @@ test.describe("named strings through the preview", () => {
 			);
 			const pagedPage = previewer.pages[0];
 			await pagedPage.updateComplete;
-			const margins = pagedPage.marginsArea;
+			const margins = pagedPage.marginsArea ?? pagedPage;
 			await margins.updateComplete;
 			const values = ["top-left", "top-center", "top-right"].map((name) =>
 				getComputedStyle(margins.shadowRoot.querySelector(`#${name}`), "::before").content,

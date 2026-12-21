@@ -304,7 +304,14 @@ export class PagedMargins extends LitElement {
         [margin-bottom-start page-area-end] var(--paged-margin-bottom)
         [margin-bottom-end];
     }
+  `;
 
+	/**
+	 * The page-margin box and group rules `<paged-page>` shares: each box's
+	 * placement on the margin grid lines and its alignment defaults. The grid
+	 * itself is the host's.
+	 */
+	static boxStyles = css`
     #top-left-corner {
       grid-row: margin-top-start;
       grid-column: margin-left-start;
@@ -429,30 +436,45 @@ export class PagedMargins extends LitElement {
     }
   `;
 
+	static {
+		this.styles = css`${this.styles}${this.boxStyles}`;
+	}
+
 	/**
    * References to the PagedMarginBoxes within the component.
    *
    * @returns {null|PagedMarginsMarginBoxes}
    */
 	get marginBoxes () {
-		if (this.renderRoot) {
+		return PagedMargins.findMarginBoxes(this.renderRoot);
+	}
+
+	/**
+	 * References to the PagedMarginBoxes rendered in a root, as `marginBoxes`
+	 * returns them; null for a box that is not rendered.
+	 *
+	 * @param {ParentNode|null} root - A root holding `renderBoxes()`.
+	 * @returns {null|PagedMarginsMarginBoxes}
+	 */
+	static findMarginBoxes (root) {
+		if (root) {
 			return {
-				topLeftCorner: this.renderRoot.querySelector("#top-left-corner") ?? null,
-				topLeft: this.renderRoot.querySelector("#top-left") ?? null,
-				topCenter: this.renderRoot.querySelector("#top-center") ?? null,
-				topRight: this.renderRoot.querySelector("#top-right") ?? null,
-				topRightCorner: this.renderRoot.querySelector("#top-right-corner") ?? null,
-				leftTop: this.renderRoot.querySelector("#left-top") ?? null,
-				leftMiddle: this.renderRoot.querySelector("#left-middle") ?? null,
-				leftBottom: this.renderRoot.querySelector("#left-bottom") ?? null,
-				rightTop: this.renderRoot.querySelector("#right-top") ?? null,
-				rightMiddle: this.renderRoot.querySelector("#right-middle") ?? null,
-				rightBottom: this.renderRoot.querySelector("#right-bottom") ?? null,
-				bottomLeftCorner: this.renderRoot.querySelector("#bottom-left-corner") ?? null,
-				bottomLeft: this.renderRoot.querySelector("#bottom-left") ?? null,
-				bottomCenter: this.renderRoot.querySelector("#bottom-center") ?? null,
-				bottomRight: this.renderRoot.querySelector("#bottom-right") ?? null,
-				bottomRightCorner: this.renderRoot.querySelector("#bottom-right-corner") ?? null
+				topLeftCorner: root.querySelector("#top-left-corner") ?? null,
+				topLeft: root.querySelector("#top-left") ?? null,
+				topCenter: root.querySelector("#top-center") ?? null,
+				topRight: root.querySelector("#top-right") ?? null,
+				topRightCorner: root.querySelector("#top-right-corner") ?? null,
+				leftTop: root.querySelector("#left-top") ?? null,
+				leftMiddle: root.querySelector("#left-middle") ?? null,
+				leftBottom: root.querySelector("#left-bottom") ?? null,
+				rightTop: root.querySelector("#right-top") ?? null,
+				rightMiddle: root.querySelector("#right-middle") ?? null,
+				rightBottom: root.querySelector("#right-bottom") ?? null,
+				bottomLeftCorner: root.querySelector("#bottom-left-corner") ?? null,
+				bottomLeft: root.querySelector("#bottom-left") ?? null,
+				bottomCenter: root.querySelector("#bottom-center") ?? null,
+				bottomRight: root.querySelector("#bottom-right") ?? null,
+				bottomRightCorner: root.querySelector("#bottom-right-corner") ?? null
 			};
 		}
 
@@ -460,7 +482,19 @@ export class PagedMargins extends LitElement {
 	}
 
 	render () {
-		const boxes = new Set(listedMarginBoxes(this.marginBoxNames));
+		return PagedMargins.renderBoxes(this.marginBoxNames);
+	}
+
+	/**
+	 * The page-margin boxes and their groups, as `<paged-margins>` and
+	 * `<paged-page>` render them.
+	 *
+	 * @param {string|null} marginBoxNames - The `margin-boxes` attribute: when
+	 *   present, only the listed boxes and the groups that hold them.
+	 * @returns {import("lit").TemplateResult}
+	 */
+	static renderBoxes (marginBoxNames) {
+		const boxes = new Set(listedMarginBoxes(marginBoxNames));
 		return html`
 			${box(boxes, "top-left-corner")}
 			${any(boxes, "top-left", "top-center", "top-right") ? html`

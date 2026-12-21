@@ -77,10 +77,10 @@ class Polisher {
 			} else {
 				urls.push(source);
 				f = request(source, {
-          headers: {
-            Accept: "text/css",
-          }
-        }).then((response) => response.text());
+					headers: {
+						Accept: "text/css",
+					}
+				}).then((response) => response.text());
 			}
 
 			fetched.push(f);

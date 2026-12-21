@@ -12,7 +12,7 @@ import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
 function locateNote(page, className) {
 	return page.evaluate((className) => {
 		const pageOf = (element) => element.closest("paged-page").index;
-		const bodies = [...document.querySelectorAll(`paged-page [data-footnote-area] .${className}[id='note-05']`)];
+		const bodies = [...document.querySelectorAll(`paged-page [data-footnote-area] .${className}[id^='note-05']`)];
 		const call = document.querySelector(`paged-page [data-footnote-call='${bodies[0].dataset.footnoteMarker}']`);
 		return {
 			bodies: bodies.map(pageOf),

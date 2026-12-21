@@ -126,7 +126,7 @@ test.describe("a footnote match inside another footnote", () => {
 			`, `${PAGE} .fn { float: footnote; } .${name} { display: none !important; }`);
 			expect(result.error).toBeNull();
 			expect(result.pages.length).toBeGreaterThan(1);
-			expect(result.pages.flatMap((entry) => entry.main).join(" ")).toContain("Main tail.");
+			expect(result.pages.flatMap((entry) => entry.main).join(" ")).toContain(hidden === null ? "Main tail." : "Main1 tail.");
 			if (hidden === null) {
 				// A hidden note generates no call and no area.
 				expect(result.pages.flatMap((entry) => entry.calls)).toEqual([]);
@@ -400,7 +400,7 @@ test.describe("footnote-policy where the call's block does not start at a break"
 			const result = await render(page, `${LINES}<table><tr><td>Cell${NOTE}</td></tr></table><p>After</p>`, css(policy));
 			expect(result.error).toBeNull();
 			expect(result.pages).toMatchObject(MOVED);
-			expect(result.pages[1].main).toEqual(["Cell", "After"]);
+			expect(result.pages[1].main).toEqual(["Cell1", "After"]);
 		});
 	}
 
@@ -412,7 +412,7 @@ test.describe("footnote-policy where the call's block does not start at a break"
 		);
 		expect(result.error).toBeNull();
 		expect(result.pages).toMatchObject([{ main: ["Line".repeat(8)], calls: [], notes: [] }, MOVED[1]]);
-		expect(result.pages[1].main).toEqual(["Para", "After"]);
+		expect(result.pages[1].main).toEqual(["Para1", "After"]);
 	});
 
 	test("block breaks between rows before a call in a later row", async ({ page }) => {
@@ -424,7 +424,7 @@ test.describe("footnote-policy where the call's block does not start at a break"
 		expect(result.error).toBeNull();
 		expect(result.pages).toMatchObject([
 			{ main: ["Line".repeat(7), "Row one"], calls: [], notes: [] },
-			{ main: ["Cell", "After"], calls: ["fn-0"], notes: [{ call: "fn-0", first: true, text: "Note line".repeat(9) }] },
+			{ main: ["Cell1", "After"], calls: ["fn-0"], notes: [{ call: "fn-0", first: true, text: "Note line".repeat(9) }] },
 		]);
 	});
 
@@ -436,7 +436,7 @@ test.describe("footnote-policy where the call's block does not start at a break"
 		);
 		expect(result.error).toBeNull();
 		expect(result.pages).toMatchObject(MOVED);
-		expect(result.pages[1].main).toEqual(["Para box", "After"]);
+		expect(result.pages[1].main).toEqual(["Para box1", "After"]);
 	});
 
 	test("block splits the note of a table that starts the page", async ({ page }) => {
@@ -448,7 +448,7 @@ test.describe("footnote-policy where the call's block does not start at a break"
 		expect(result.error).toBeNull();
 		expect(result.pages).toHaveLength(2);
 		// No break before the table can progress: the main flow keeps its full extent.
-		expect(result.pages[0].main).toEqual([`Cell${"x".repeat(8)}`, "After"]);
+		expect(result.pages[0].main).toEqual([`Cell${"x".repeat(8)}1`, "After"]);
 		expect(result.pages[0].calls).toEqual(["fn-0"]);
 		expect(result.pages.flatMap((entry) => entry.notes).map((note) => note.first)).toEqual([true, false]);
 		expect(result.pages.flatMap((entry) => entry.notes).map((note) => note.text).join(""))

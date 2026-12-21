@@ -229,6 +229,19 @@ export function distinguishNested(rule, ordinal) {
 }
 
 /**
+ * The token a `::footnote-call` branch selects its calls by.
+ *
+ * @param {string} subject - A selector branch without its pseudo-element.
+ * @returns {string|null} "" for the branch of a rule without a subject, which
+ *   selects every call, and null for one that selects no call.
+ */
+export function callToken(subject) {
+	if (subject === `:where([${CALL}])`) return "";
+	const generated = subject.match(GENERATED_RULE);
+	return generated?.[1] === CALL ? generated[2] : null;
+}
+
+/**
  * Stamp the notes matched by the `::footnote-call` and `::footnote-marker`
  * rules nested in a style rule. StyleResolver leaves nested rules alone.
  *
@@ -237,23 +250,20 @@ export function distinguishNested(rule, ordinal) {
  * @param {Element[]} notes - Footnote elements, in place.
  * @param {Map<Element, NoteStamps>} stamps - Receives the tokens.
  * @param {ComposedScope} scope - Matches a note where it was written.
- * @param {(rule: CSSStyleRule) => void} distinguish - Numbers a nested
- *   rule's tokens before its branches are read.
  * @returns {void}
  */
-export function matchNestedRules(rules, parent, notes, stamps, scope, distinguish) {
+export function matchNestedRules(rules, parent, notes, stamps, scope) {
 	for (const rule of rules) {
 		if (!(rule instanceof CSSStyleRule)) {
 			// Conditional groups (@media, @supports, …) keep the parent.
-			if (rule.cssRules) matchNestedRules(rule.cssRules, parent, notes, stamps, scope, distinguish);
+			if (rule.cssRules) matchNestedRules(rule.cssRules, parent, notes, stamps, scope);
 			continue;
 		}
-		distinguish(rule);
 		const branches = parseSiblingSelectors(rule.selectorText);
 		for (const { subject } of branches) stampGenerated(subject, notes, stamps, parent, null, scope);
 		if (rule.cssRules.length > 0) {
 			const resolved = branches.map((branch) => resolveNesting(branch.selector, parent)).join(", ");
-			matchNestedRules(rule.cssRules, resolved, notes, stamps, scope, distinguish);
+			matchNestedRules(rule.cssRules, resolved, notes, stamps, scope);
 		}
 	}
 }

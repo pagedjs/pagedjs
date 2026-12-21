@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.32.3-focal
+FROM mcr.microsoft.com/playwright:v1.40.0-focal
 
 # Application parameters and variables
 ENV NODE_ENV=development

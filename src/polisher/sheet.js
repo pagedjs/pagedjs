@@ -337,7 +337,7 @@ class Sheet {
 				let next = queries[index + 1];
 				return !(next === "screen" || next === "speech");
 			}
-			return query !== "screen" && query !== "speech";
+			return query === "screen" || query === "speech";
 		});
 
 		if (shouldNotApply) return;

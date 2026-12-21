@@ -208,8 +208,9 @@ class Sheet {
 	 * @param {Object} ast - CSS AST.
 	 */
 	replaceUrls(ast) {
-		if (!URL.canParse("", this.url)) {
-			// skip replacing urls if this.url is invalid as a base url
+		try {
+			new URL("", this.url);
+		} catch {
 			return;
 		}
 		csstree.walk(ast, {

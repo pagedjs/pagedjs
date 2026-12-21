@@ -3,57 +3,53 @@ import { LitElement, html, css } from "lit";
 
 /**
  * `<paged-margin-box>` - private component used within the PagedMargins
- * Shadow DOM. It exposes two properties giving access to *slotted* content.
+ * Shadow DOM. It has no shadow root: the named `<slot>` that `<paged-margins>`
+ * places in each box renders as the box's own child.
  *
  * @element paged-margin-box
- *
- * @slot - The content to be displayed in the margin
  */
-export class PagedMarginBox extends LitElement {
+export class PagedMarginBox extends HTMLElement {
 	/**
-   * Returns the nodes slotted in the marginBox.
-   *
-   * @returns {Node[]|null} - Array of slotted nodes or null
-   */
+	 * Returns the nodes slotted in the marginBox: the box's element and text
+	 * children, with each child `<slot>` replaced by its flattened assigned
+	 * nodes, or by its fallback content when nothing is assigned. A box with no
+	 * child slot returns its own element and text children.
+	 *
+	 * @returns {Node[]} - Array of slotted nodes
+	 */
 	get slottedNodes () {
-		return this.renderRoot.querySelector("slot")
-			.assignedNodes({ flatten: true }) ?? null;
+		// DOM §4.2.2.3 find flattened slottables: a slot outside a shadow tree
+		// is not expanded, it is a slottable element like any other.
+		const inShadowTree = this.getRootNode() instanceof ShadowRoot;
+		return Array.from(this.childNodes).flatMap((node) => {
+			if (inShadowTree && node instanceof HTMLSlotElement) {
+				return node.assignedNodes({ flatten: true });
+			}
+			const slottable = node.nodeType === Node.ELEMENT_NODE ||
+				node.nodeType === Node.TEXT_NODE;
+			return slottable ? [node] : [];
+		});
 	}
 
 	/**
-   * Returns the elements slotted in the marginBox.
-   *
-   * @returns {Element[]|null} - Array of slotted elements or null
-   */
+	 * Returns the elements slotted in the marginBox.
+	 *
+	 * @returns {Element[]} - Array of slotted elements
+	 */
 	get slottedElements () {
-		return this.renderRoot.querySelector("slot")
-			.assignedElements({ flatten: true }) ?? null;
-	}
-
-	render () {
-		return html`<slot></slot>`;
+		return this.slottedNodes.filter((node) => node.nodeType === Node.ELEMENT_NODE);
 	}
 }
 
 
 /**
  * `<paged-margin-content>` - Component used to assign text
- * content to a PagedMarginBox.
- *
+ * content to a PagedMarginBox. It has no shadow root; its children render
+ * as its own children.
  *
  * @element paged-margin-content
- *
- * @slot - The content to be inserted into the margin
  */
-export class PagedMarginContent extends LitElement {
-	constructor() {
-		super();
-	}
-
-	render () {
-		return html`<slot></slot>`;
-	}
-}
+export class PagedMarginContent extends HTMLElement {}
 
 
 /**
@@ -322,20 +318,6 @@ export class PagedMargins extends LitElement {
 		}
 
 		return null;
-	}
-
-	/**
-	 * Wait for this component's Lit update, then its internal margin boxes in parallel.
-	 * Awaiting these updates leaves the main thread available; paint is not awaited.
-	 *
-	 * @returns {Promise<boolean>} This component's original Lit result: true if its
-	 *   update scheduled no further update. Box results are not combined.
-	 */
-	async getUpdateComplete () {
-		const result = await super.getUpdateComplete();
-		const boxes = this.renderRoot?.querySelectorAll("paged-margin-box") ?? [];
-		await Promise.all([...boxes].map((box) => box.updateComplete));
-		return result;
 	}
 
 	render () {

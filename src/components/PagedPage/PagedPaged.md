@@ -77,14 +77,12 @@ With custom margins, slot the content on the `<paged-margins>` instead.
 ### Update completion
 
 `await page.updateComplete` waits for the page's own Lit update, then the active
-`<paged-margins>` component. The margins component waits for its internal
-margin-box updates concurrently.
+`<paged-margins>` component.
 
 The wait is asynchronous and leaves the main thread available. Resolution covers
 these component updates; it does not guarantee that the browser has painted them.
 The resolved boolean is the page's original Lit completion result: `true` if its
-own update scheduled no further update. Margin and margin-box results are not
-combined.
+own update scheduled no further update. The margins result is not combined.
 
 ### Page marks (crop & cross)
 

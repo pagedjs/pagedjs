@@ -485,29 +485,17 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 
 ### PagedMarginBox `<paged-margin-box>`
 
-Component used within the PagedMargins Shadow DOM. It exposed two properties giving access to *slotted* content.
+Component used within the PagedMargins Shadow DOM. It has no shadow root of its own: the named slot that `<paged-margins>` places in each box is the box's child, and two properties give access to the content assigned to it.
 
 #### properties
 
 | Property | Attribute | Type | Default | Description |
 | -------- | --------- | ---- | ------- | ----------- |
-| slottedNodes | | Node[] \| null | | Returns an array with the nodes assigned to the slot of the page-margin box. |
-| slottedElements | | Element[] \| null | | Returns an array with the elements assigned to the slot of the page-margin box. |
-
-
-#### Slots
-| Slot | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| _(default)_ | Element | - | Content to insert in the marginbox |
+| slottedNodes | | Node[] | | Returns an array with the box's element and text children, each child slot replaced by the nodes assigned to it (or its fallback content). A box without a child slot returns its own children. |
+| slottedElements | | Element[] | | Returns the elements among `slottedNodes`. |
 
 ---
 
 ### PagedMarginContent `<paged-margin-content>`
 
-Component used to assign text content to a PagedMarginBox.
-
-#### Slots
-
-| Slot | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| _(default)_ | Element | - | Content |
+Component used to assign text content to a PagedMarginBox. It has no shadow root; its children render as its own children.

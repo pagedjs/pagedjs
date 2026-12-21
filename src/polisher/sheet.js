@@ -208,6 +208,10 @@ class Sheet {
 	 * @param {Object} ast - CSS AST.
 	 */
 	replaceUrls(ast) {
+		if (!URL.canParse("", this.url)) {
+			// skip replacing urls if this.url is invalid as a base url
+			return;
+		}
 		csstree.walk(ast, {
 			visit: "Url",
 			enter: (node) => {
@@ -333,7 +337,7 @@ class Sheet {
 				let next = queries[index + 1];
 				return !(next === "screen" || next === "speech");
 			}
-			return query !== "screen" && query !== "speech";
+			return query === "screen" || query === "speech";
 		});
 
 		if (shouldNotApply) return;

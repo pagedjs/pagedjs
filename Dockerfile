@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.32.3-focal
+FROM mcr.microsoft.com/playwright:v1.40.0-focal
 
 # Application parameters and variables
 ENV NODE_ENV=development
@@ -35,12 +35,8 @@ RUN apt-get update && apt-get install -y wget --no-install-recommends \
 		&& apt-get purge --auto-remove -y curl \
 		&& rm -rf /src/*.deb
 
-# helps prevent zombie chrome processes.
-ADD https://github.com/Yelp/dumb-init/releases/download/v1.2.0/dumb-init_1.2.0_amd64 /usr/local/bin/dumb-init
-RUN chmod +x /usr/local/bin/dumb-init
-
 RUN apt-get update && \
-		apt-get install -y vim && \
+		apt-get install -y vim dumb-init && \
 		rm -rf /var/lib/apt/lists/*
 
 #RUN npm install npm@latest -g

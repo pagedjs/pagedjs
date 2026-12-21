@@ -77,7 +77,7 @@ class UndisplayedFilter extends Handler {
 		const styledElements = content.querySelectorAll("[style]");
 		for (let i = 0; i < styledElements.length; i++) {
 			const element = styledElements[i];
-			if (this.removable(element)) {
+			if (element.style?.display === "none") {
 				element.dataset.undisplayed = "undisplayed";
 			}
 		}
@@ -148,18 +148,14 @@ class UndisplayedFilter extends Handler {
 	}
 
 	/**
-	 * Determines whether an element is removable based on its inline style display value.
-	 * right now, only none will remove the element
+	 * Checks whether an inline display value permits a stylesheet display: none rule.
 	 *
 	 * @param {HTMLElement} element - The element to check.
 	 * @returns {boolean} True if the element is considered removable.
 	 */
 	removable(element) {
-		if (element.style?.display === "none") {
-			return true;
-		}
-
-		return false;
+		const display = element.style?.display;
+		return !display || display === "none";
 	}
 }
 

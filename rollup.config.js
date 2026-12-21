@@ -3,8 +3,9 @@ import commonjs from "@rollup/plugin-commonjs";
 import json from "@rollup/plugin-json";
 import terser from "@rollup/plugin-terser";
 import license from "rollup-plugin-license";
+import { createRequire } from "node:module";
 
-import pkg from "./package.json" with { type: "json" };
+const pkg = createRequire(import.meta.url)("./package.json");
 
 const plugins = [
 	nodeResolve({

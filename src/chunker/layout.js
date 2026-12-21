@@ -147,9 +147,6 @@ class Layout {
 			if (node) {
 				this.hooks && this.hooks.layoutNode.trigger(node);
 
-				// Footnotes may change the bounds.
-				bounds = this.element.getBoundingClientRect();
-
 				// Check if the rendered element has a break set
 				// Remember the node but don't apply the break until we have laid
 				// out the rest of any parent content - this lets a table or divs
@@ -180,6 +177,11 @@ class Layout {
 				if (imgs.length) {
 					await this.waitForImages(imgs);
 				}
+
+				// Footnotes may change the bounds. Measure once, here, rather than
+				// after every appended node: reading the bounds forces a reflow, which
+				// makes laying out a long top level element quadratic.
+				bounds = this.element.getBoundingClientRect();
 
 				newBreakToken = this.findBreakToken(
 					wrapper,
@@ -221,7 +223,6 @@ class Layout {
 			let shallow = isContainer(node);
 
 			this.append(node, wrapper, source, breakToken, shallow);
-			bounds = this.element.getBoundingClientRect();
 
 			// Check whether layout has content yet.
 			if (!hasRenderedContent) {
@@ -778,7 +779,7 @@ class Layout {
 		extract = true,
 	) {
 		let breakToken,
-			overflow = [];
+				overflow = [];
 
 		let overflowResult = this.findOverflow(rendered, bounds, source);
 		while (overflowResult) {
@@ -990,7 +991,7 @@ class Layout {
 		let result = undefined;
 		let skipRange = false;
 		let parentBottomPaddingBorder = 0,
-			parentBottomMargin = 0;
+				parentBottomMargin = 0;
 
 		if (isElement(node)) {
 			let result = this.getAncestorPaddingBorderAndMarginSums(node);
@@ -1008,12 +1009,11 @@ class Layout {
 
 			if (isElement(child)) {
 				let styles = window.getComputedStyle(child);
-				let skipThis = false;
 
 				bottomMargin = parseInt(styles["margin-bottom"]);
 
 				if (child.dataset.rangeStartOverflow !== undefined) {
-					skipRange = skipThis = true;
+					skipRange = true;
 					result = null;
 					// Don't continue. The start may also be the end.
 				}
@@ -1110,7 +1110,7 @@ class Layout {
 
 	startOfNewOverflow(node, rendered, bounds) {
 		let childNode,
-			done = false;
+				done = false;
 		let prev;
 		let anyOverflowFound = false;
 		let topNode = node;
@@ -1130,9 +1130,8 @@ class Layout {
 					// In the former case, we want to ignore this node and take the
 					// sibling. In the later case, we want to move this node.
 					let intrinsicBottom = 0,
-						intrinsicRight = 0;
+							intrinsicRight = 0;
 					let childBounds = getBoundingClientRect(node);
-					let styles;
 					if (isElement(node)) {
 						// Assume that any height is the result of matching the
 						// height of surrounding content if there's no content.
@@ -1154,7 +1153,7 @@ class Layout {
 						} else {
 							// Do we count this node even though it has no children?
 							// Seems to only be needed for BR.
-							if (node instanceof HTMLBRElement) {
+							if (node instanceof HTMLBRElement || node instanceof HTMLImageElement) {
 								intrinsicRight = childBounds.right;
 								intrinsicBottom = childBounds.bottom;
 							}
@@ -1436,8 +1435,8 @@ class Layout {
 		// overflow. There may be others. We just take the first we find and
 		// are called again to check for additional instances.
 		let node = rendered,
-			startOfOverflow,
-			check;
+				startOfOverflow,
+				check;
 
 		while (isText(node)) {
 			node = node.nextElementSibling;
@@ -1523,7 +1522,7 @@ class Layout {
 			}
 
 			let sibling = check,
-				siblingBounds;
+					siblingBounds;
 			do {
 				sibling = sibling.nextSibling;
 				siblingBounds = sibling ? getBoundingClientRect(sibling) : undefined;
@@ -1550,8 +1549,10 @@ class Layout {
 			// overflow doesn't do strange things - they may be affecting
 			// widths on this page.
 			Array.from(check.parentElement.children).forEach((childNode) => {
-				let style = getComputedStyle(childNode);
-				childNode.width = style.width;
+				if (childNode.tagName !== "IMG") {
+					let style = getComputedStyle(childNode);
+					childNode.width = style.width;
+				}
 			});
 
 			if (

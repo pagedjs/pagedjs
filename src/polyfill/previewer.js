@@ -24,7 +24,7 @@ class Previewer {
 	constructor(options) {
 		this.settings = options || {};
 
-		this.polisher = new Polisher(false);
+		this.polisher = new Polisher(false, this.settings.cspNonce);
 
 		this.chunker = new Chunker(undefined, undefined, this.settings);
 

@@ -7,9 +7,9 @@ Paged.js is an open-source library to display paginated content in the browser a
 
 It contains a set of handlers for CSS transformations and fragmented layout which polyfill the [Paged Media](https://www.w3.org/TR/css-page-3/) and [Generated Content](https://www.w3.org/TR/css-gcpm-3/) CSS modules, along with hooks to create new handlers for custom properties.
 
-The currently supported properties can be found on [the pagedjs website](https://pagedjs.org/documentation/cheatsheet/).
+The currently supported properties can be found on [the pagedjs website](https://pagedjs.org/en/documentation/14-supported-feature-of-the-w3c-specifications/).
 
-A quick overview to getting started with Paged Media CSS and Paged.js is available on [pagedjs.org/documentation](https://pagedjs.org/documentation/).
+A quick overview to getting started with Paged Media CSS and Paged.js is available on [pagedjs.org/en/documentation](https://pagedjs.org/en/documentation/).
 
 ## NPM Module
 ```sh
@@ -64,6 +64,35 @@ whenever you want to start.
 	setTimeout(() => {
 		window.PagedPolyfill.preview();
 	}, 1000);
+</script>
+```
+
+## Using with a Content Security Policy
+
+In the event you are using a Content Security Policy to lock down what styles and scripts can be used,
+you can configure Paged.js to set a nonce for any style elements it creates.
+
+### NPM Module
+
+When using the NPM Module, you can pass the nonce into the options of the previewer:
+
+```js
+import { Previewer } from 'pagedjs';
+
+let paged = new Previewer({ cspNonce: someNonceValue });
+```
+
+### Polyfill
+
+When using the polyfill, you can set the nonce into the `window.PagedConfig` object:
+
+```html
+<script>
+	window.PagedConfig = {
+		auto: false,
+		after: (flow) => { console.log("after", flow) },
+		settings: { cspNonce: someNonceValue },
+	};
 </script>
 ```
 
@@ -277,4 +306,4 @@ docker run -it --security-opt 'seccomp=seccomp.json' pagedmedia/pagedjs npm test
 
 ## Licence
 
-MIT License (MIT), which you can read [here](https://github.com/pagedjs/pagedjs-cli?tab=MIT-1-ov-file)
+MIT License (MIT), which you can read [here](LICENSE.md)

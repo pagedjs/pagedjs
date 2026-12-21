@@ -26,16 +26,21 @@ class Following extends Handler {
 	}
 
 	onRule(ruleNode, ruleItem, rulelist) {
+		// NthOfType also rewrites and removes rules, e.g. `h1 + p:first-of-type` matches both.
+		// Skip a rule it already removed: a second remove throws "item doesn't belong to list".
+		if (ruleItem.prev === null && rulelist.head !== ruleItem) {
+			return;
+		}
 		let selector = csstree.generate(ruleNode.prelude);
 		if (csstree.find(ruleNode.prelude, (node) => node.type === "Combinator" && node.name === "+")) {
 			let declarations = csstree.generate(ruleNode.block);
 			declarations = declarations.replace(/[{}]/g, "");
 
-			let uuid = "following-" + UUID();
-
+			// Each selector gets its own id: declarations appended later for one
+			// selector of a list must not reach elements matched by the others.
 			selector.split(",").forEach((s) => {
 				if (!this.selectors[s]) {
-					this.selectors[s] = [uuid, declarations];
+					this.selectors[s] = ["following-" + UUID(), declarations];
 				} else {
 					this.selectors[s][1] = `${this.selectors[s][1]};${declarations}`;
 				}

@@ -34,4 +34,32 @@ describe("Following", () => {
 			expect(Object.keys(result.selectors)).toHaveLength(1);
 		}
 	);
+
+	it("applies a later rule for one selector of a list only to that selector", () => {
+		let stylesheet = csstree.parse(`
+			h1 + p, h2 + p { text-indent: 0; }
+			h1 + p { margin-bottom: 1em; }
+		`);
+		let inserted = [];
+		let following = new Following(null, { styleSheet: {
+			cssRules: inserted,
+			insertRule: (rule) => inserted.push(rule)
+		} }, null);
+		for (let ruleItem = stylesheet.children.head; ruleItem; ) {
+			let next = ruleItem.next;
+			following.onRule(ruleItem.data, ruleItem, stylesheet.children);
+			ruleItem = next;
+		}
+
+		document.body.innerHTML = "<h1></h1><p id='title'></p><h2></h2><p id='section'></p>";
+		following.afterParsed(document);
+
+		let declarationsFor = (id) => {
+			let ids = document.getElementById(id).getAttribute("data-following").split(",");
+			return inserted.filter((rule) => ids.some((uuid) => rule.includes(`'${uuid}'`))).join(" ");
+		};
+		expect(declarationsFor("title")).toContain("margin-bottom");
+		expect(declarationsFor("section")).toContain("text-indent");
+		expect(declarationsFor("section")).not.toContain("margin-bottom");
+	});
 });

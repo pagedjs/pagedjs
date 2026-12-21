@@ -263,12 +263,12 @@ class Chunker {
 
 		await this.hooks.beforeParsed.trigger(content, this);
 
+		parsed = new ContentParser(content);
+
 		if (content) {
 			this.recordRulesToDisable();
-			this.disableRules(content);
+			this.disableRules(parsed);
 		}
-
-		parsed = new ContentParser(content);
 
 		this.hooks.filter.triggerSync(parsed);
 
@@ -294,6 +294,10 @@ class Chunker {
 			rendered = await this.render(parsed, this.breakToken);
 		}
 
+		if (rendered && rendered.value instanceof Error) {
+			throw rendered.value;
+		}
+
 		this.rendered = true;
 		this.pagesArea.style.setProperty("--pagedjs-page-count", this.total);
 
@@ -301,7 +305,7 @@ class Chunker {
 
 		this.emit("rendered", this.pages);
 
-		this.enableRules(content);
+		this.enableRules(parsed);
 
 		return this;
 	}

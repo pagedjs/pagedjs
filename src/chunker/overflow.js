@@ -42,8 +42,8 @@ class Overflow {
 			return false;
 		}
 		if (
-			this["offset"] &&
-			otherOffset["offset"] &&
+			typeof this["offset"] === "number" &&
+			typeof otherOffset["offset"] === "number" &&
 			this["offset"] !== otherOffset["offset"]
 		) {
 			return false;

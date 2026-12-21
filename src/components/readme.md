@@ -208,7 +208,7 @@ used with a paged-page component. But can also be used by itself:
 
 The paged-margins component renders a series of page-margin boxes. Content can be assigned through CSS, as defined in the standard, or the DOM, beyond the standard.
 
-A box renders its `::before` above its slotted content, and each follows the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets; with both present they meet only when aligned to the top, so set `content: none` on a box filled from the DOM.
+A box on an edge takes the size its content needs along that edge, as css-page-3 §5.3 describes: a centre box stays centred, and boxes beside it share what is left. A box renders its `::before` above its slotted content, and each follows the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets; with both present they meet only when aligned to the top, so set `content: none` on a box filled from the DOM.
 
 #### CSS
 

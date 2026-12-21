@@ -1,6 +1,6 @@
 import { test, expect } from "../browser-fixture.js";
 
-test("a margin-boxes subset keeps each listed box's rectangle", async ({ page }) => {
+test("a margin-boxes subset keeps each listed box in its margin band", async ({ page }) => {
 	const result = await page.evaluate(async () => {
 		await import("/src/components.js");
 		const { MARGIN_BOXES } = await import("/src/components/PagedMargins/PagedMargins.js");
@@ -34,7 +34,16 @@ test("a margin-boxes subset keeps each listed box's rectangle", async ({ page })
 	for (const { list, boxes, groups } of result.subsets) {
 		const listed = list.split(" ");
 		for (const [name, rectangle] of Object.entries(boxes)) {
-			expect(rectangle, `${name} in "${list}"`).toEqual(listed.includes(name) ? result.all.boxes[name] : null);
+			const expected = result.all.boxes[name];
+			if (!listed.includes(name)) {
+				expect(rectangle, `${name} in "${list}"`).toBeNull();
+			} else if (name.endsWith("-corner")) {
+				expect(rectangle, `${name} in "${list}"`).toEqual(expected);
+			} else if (/^(top|bottom)-/.test(name)) {
+				expect({ y: rectangle.y, height: rectangle.height }, `${name} in "${list}"`).toEqual({ y: expected.y, height: expected.height });
+			} else {
+				expect({ x: rectangle.x, width: rectangle.width }, `${name} in "${list}"`).toEqual({ x: expected.x, width: expected.width });
+			}
 		}
 		const sides = [...new Set(listed.filter((name) => !name.endsWith("-corner")).map((name) => name.split("-")[0]))];
 		expect(groups.sort()).toEqual(sides.sort());

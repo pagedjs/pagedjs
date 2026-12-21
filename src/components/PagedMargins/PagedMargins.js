@@ -373,16 +373,40 @@ export class PagedMargins extends LitElement {
       translate: 0 calc(0% - var(--paged-margin-vertical-position));
     }
 
+    /* css-page-3 §5.3.2.4: the centre box is centred, so the boxes beside it
+       get equal tracks. */
     #top,
     #bottom {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-columns: 1fr auto 1fr;
     }
 
     #left,
     #right {
       display: grid;
-      grid-template-rows: 1fr 1fr 1fr;
+      grid-template-rows: 1fr auto 1fr;
+    }
+
+    /* css-page-3 §5.3.2.2: with no centre box, the side boxes share the edge
+       by their content. */
+    #top:not(:has(> #top-center)),
+    #bottom:not(:has(> #bottom-center)) {
+      grid-template-columns: auto 0 auto;
+    }
+
+    #left:not(:has(> #left-middle)),
+    #right:not(:has(> #right-middle)) {
+      grid-template-rows: auto 0 auto;
+    }
+
+    #top > :only-child,
+    #bottom > :only-child {
+      grid-column: 1 / -1;
+    }
+
+    #left > :only-child,
+    #right > :only-child {
+      grid-row: 1 / -1;
     }
 
     #top-left,

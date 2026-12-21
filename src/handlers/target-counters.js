@@ -1,5 +1,6 @@
 import { LayoutHandler, isPseudoElement } from "@pagedjs/fragmentainers/handlers.js";
 import { CounterState, parseCounterDirective } from "@pagedjs/fragmentainers/fragmentation.js";
+import { formatCounter } from "@pagedjs/fragmentainers/styles.js";
 import { cssString, splitTopLevel, unquote } from "../utils/css.js";
 import {
 	collectReferences,
@@ -265,7 +266,7 @@ export class TargetCounters extends LayoutHandler {
 
 				if (occurrence.plural) {
 					const text = stack
-						.map((value) => formatCounter(value, occurrence.style))
+						.map((value) => formatCounter(value, occurrence.style) ?? String(value))
 						.join(occurrence.separator);
 					const property = `--paged-generated-${occurrence.id}`;
 					const live = this.#live.stamp(reference.key, cssString(text));
@@ -491,64 +492,4 @@ function parseTargetCounters(declared) {
 		separator: unquote(args[2]),
 		style: args[3] || "decimal",
 	};
-}
-
-const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
-const ROMAN = [
-	[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"],
-	[100, "c"], [90, "xc"], [50, "l"], [40, "xl"],
-	[10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
-];
-
-/**
- * Format a joined counter stack's values using the implemented decimal,
- * Roman, or alphabetic styles. Other styles fall back to decimal.
- *
- * @param {number} value - Counter value.
- * @param {string} style - Counter style name.
- * @returns {string}
- */
-function formatCounter(value, style) {
-	switch (style) {
-		case "decimal-leading-zero":
-			return Math.abs(value) < 10 ? `${value < 0 ? "-" : ""}0${Math.abs(value)}` : String(value);
-		case "lower-roman":
-			return roman(value);
-		case "upper-roman":
-			return roman(value).toUpperCase();
-		case "lower-alpha":
-		case "lower-latin":
-			return alpha(value);
-		case "upper-alpha":
-		case "upper-latin":
-			return alpha(value).toUpperCase();
-		default:
-			return String(value);
-	}
-}
-
-function roman(value) {
-	// CSS Counter Styles §6.1: Roman styles cover 1–3999 and fall back to decimal.
-	if (!Number.isFinite(value) || value < 1 || value > 3999) return String(value);
-	let remaining = Math.trunc(value);
-	let out = "";
-	for (const [size, numeral] of ROMAN) {
-		while (remaining >= size) {
-			out += numeral;
-			remaining -= size;
-		}
-	}
-	return out;
-}
-
-function alpha(value) {
-	if (!Number.isFinite(value) || value < 1) return String(value);
-	let remaining = Math.trunc(value);
-	let out = "";
-	while (remaining > 0) {
-		remaining -= 1;
-		out = ALPHABET[remaining % 26] + out;
-		remaining = Math.floor(remaining / 26);
-	}
-	return out;
 }

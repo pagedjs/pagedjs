@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing, unsafeCSS } from "lit";
 import { cross } from "../utils/assets.js";
 import { expandBleed } from "../../print-stylesheet/utils/bleed.js";
-import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
+import { listedMarginBoxes } from "../PagedMargins/PagedMargins.js";
 
 /**
  * `<paged-page>` — A printable, CSS-controlled page component with support for
@@ -65,6 +65,10 @@ export class PagedPage extends LitElement {
 	 *  The `marks` value, `none` or any of `crop` and `cross`. Reflected, and the
 	 *  only switch for the mark elements: `[marks~="crop" i]` selects pages
 	 *  with crop marks.
+	 *
+	 * @property {string|null} marginBoxNames
+	 *  The `margin-boxes` attribute, passed to the default `<paged-margins>`:
+	 *  when present, only the listed margin boxes render.
 	 */
 	static properties = {
 		name: { type: String, reflect: true },
@@ -74,6 +78,7 @@ export class PagedPage extends LitElement {
 		bleed: { type: String },
 		margin: { type: String },
 		marks: { type: String, reflect: true },
+		marginBoxNames: { type: String, reflect: true, attribute: "margin-boxes" },
 		recto: { type: Boolean, reflect: true },
 		verso: { type: Boolean, reflect: true },
 		blank: { type: Boolean, reflect: true },
@@ -324,6 +329,7 @@ export class PagedPage extends LitElement {
 		this.name = "";
 		this.bleed = "0mm";
 		this.marks = null;
+		this.marginBoxNames = null;
 		this.margin = "";
 		this.autoName = false;
 		this.inject = false;
@@ -621,8 +627,9 @@ export class PagedPage extends LitElement {
               right-top, right-middle, right-bottom,
               bottom-left-corner, bottom-left, bottom-center, bottom-right,
               bottom-right-corner"
+							margin-boxes=${this.marginBoxNames ?? nothing}
 						>
-							${MARGIN_BOXES.map((box) => html`<slot name=${box} slot=${box}></slot>`)}
+							${listedMarginBoxes(this.marginBoxNames).map((box) => html`<slot name=${box} slot=${box}></slot>`)}
 						</paged-margins>
 					</slot>
 				</div>

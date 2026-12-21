@@ -240,6 +240,7 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 | Property | Attribute | Type | Default | Description |
 | -------- | --------- | ---- | ------- | ----------- |
 | marginBoxes | | { str: MarginBox \| null} \| null | | Returns a dictionary with the MarginBoxes or null. Keys are the names of the page-margin boxes. |
+| marginBoxNames | margin-boxes | string \| null | `null` | Space-separated box names. When set, only the listed boxes render, and a group only when it holds a listed box; `marginBoxes` is null for the rest. Absent, all 16 render. Reflected. |
 
 
 #### Slots

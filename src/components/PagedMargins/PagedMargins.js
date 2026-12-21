@@ -1,4 +1,4 @@
-import { LitElement, html, css } from "lit";
+import { LitElement, html, css, nothing } from "lit";
 
 
 /**
@@ -98,6 +98,108 @@ export const MARGIN_BOXES = [
 ];
 
 /**
+ * The margin boxes a `margin-boxes` attribute lists, in spec order.
+ *
+ * @param {string|null} value - The attribute value: box names separated by
+ *   ASCII whitespace. Unknown names are ignored.
+ * @returns {string[]} Every box when the attribute is absent.
+ */
+export function listedMarginBoxes(value) {
+	if (value == null) return MARGIN_BOXES;
+	const listed = new Set(value.split(/[\t\n\f\r ]+/));
+	return MARGIN_BOXES.filter((box) => listed.has(box));
+}
+
+const BOXES = {
+	"top-left-corner": html`
+		<paged-margin-box id="top-left-corner" part="margin-box top left corner top-left-corner">
+			<slot name="top-left-corner"></slot>
+		</paged-margin-box>`,
+	"top-left": html`
+		<paged-margin-box id="top-left" part="margin-box top top-left">
+			<slot name="top-left"></slot>
+		</paged-margin-box>`,
+	"top-center": html`
+		<paged-margin-box id="top-center" part="margin-box top top-center">
+			<slot name="top-center"></slot>
+		</paged-margin-box>`,
+	"top-right": html`
+		<paged-margin-box id="top-right" part="margin-box top top-right">
+			<slot name="top-right"></slot>
+		</paged-margin-box>`,
+	"top-right-corner": html`
+		<paged-margin-box id="top-right-corner" part="margin-box top right corner top-right-corner">
+			<slot name="top-right-corner"></slot>
+		</paged-margin-box>`,
+	"left-top": html`
+		<paged-margin-box id="left-top" part="margin-box left left-top">
+			<slot name="left-top"></slot>
+		</paged-margin-box>`,
+	"left-middle": html`
+		<paged-margin-box id="left-middle" part="margin-box left left-middle">
+			<slot name="left-middle"></slot>
+		</paged-margin-box>`,
+	"left-bottom": html`
+		<paged-margin-box id="left-bottom" part="margin-box left left-bottom">
+			<slot name="left-bottom"></slot>
+		</paged-margin-box>`,
+	"right-top": html`
+		<paged-margin-box id="right-top" part="margin-box right right-top">
+			<slot name="right-top"></slot>
+		</paged-margin-box>`,
+	"right-middle": html`
+		<paged-margin-box id="right-middle" part="margin-box right right-middle">
+			<slot name="right-middle"></slot>
+		</paged-margin-box>`,
+	"right-bottom": html`
+		<paged-margin-box id="right-bottom" part="margin-box right right-bottom">
+			<slot name="right-bottom"></slot>
+		</paged-margin-box>`,
+	"bottom-left-corner": html`
+		<paged-margin-box id="bottom-left-corner" part="margin-box bottom left corner bottom-left-corner">
+			<slot name="bottom-left-corner"></slot>
+		</paged-margin-box>`,
+	"bottom-left": html`
+		<paged-margin-box id="bottom-left" part="margin-box bottom bottom-left">
+			<slot name="bottom-left"></slot>
+		</paged-margin-box>`,
+	"bottom-center": html`
+		<paged-margin-box id="bottom-center" part="margin-box bottom bottom-center">
+			<slot name="bottom-center"></slot>
+		</paged-margin-box>`,
+	"bottom-right": html`
+		<paged-margin-box id="bottom-right" part="margin-box bottom bottom-right">
+			<slot name="bottom-right"></slot>
+		</paged-margin-box>`,
+	"bottom-right-corner": html`
+		<paged-margin-box id="bottom-right-corner" part="margin-box bottom right corner bottom-right-corner">
+			<slot name="bottom-right-corner"></slot>
+		</paged-margin-box>`,
+};
+
+/**
+ * The template of a margin box, when the list holds it.
+ *
+ * @param {Set<string>} boxes - The listed box names.
+ * @param {string} name - A box name.
+ * @returns {import("lit").TemplateResult|typeof nothing}
+ */
+function box(boxes, name) {
+	return boxes.has(name) ? BOXES[name] : nothing;
+}
+
+/**
+ * Whether the list holds any of the named boxes.
+ *
+ * @param {Set<string>} boxes - The listed box names.
+ * @param {...string} names - Box names.
+ * @returns {boolean}
+ */
+function any(boxes, ...names) {
+	return names.some((name) => boxes.has(name));
+}
+
+/**
  * `<paged-margins>` - A css-controlable component the renders the page-margin boxes.
  * Content can be inserted through the relevant parts and a ::before, or after. Or, by
  * inserting nodes into the relevant slots. Consider using the `<paged-margin-content>`
@@ -106,6 +208,8 @@ export const MARGIN_BOXES = [
  * @element paged-margins
  *
  * @property {null|PagedMarginBoxes} - References to the PagedMarginBoxes within the component.
+ * @property {string|null} marginBoxNames - The `margin-boxes` attribute: when present, only
+ *   the listed boxes render, and a group only when it holds one.
  *
  * @slot margin-box - all the page-margin boxes
  * @slot top - all page-margin boxes on the top side of the page, including top left corner and top right corner
@@ -170,8 +274,13 @@ export const MARGIN_BOXES = [
  *   `right-top` default to 0%, `left-bottom` and `right-bottom` to 100%.
  */
 export class PagedMargins extends LitElement {
+	static properties = {
+		marginBoxNames: { type: String, reflect: true, attribute: "margin-boxes" },
+	};
+
 	constructor () {
 		super();
+		this.marginBoxNames = null;
 	}
 
 	static styles = css`
@@ -271,6 +380,36 @@ export class PagedMargins extends LitElement {
 
     #top-left,
     #bottom-left {
+      grid-column: 1;
+    }
+
+    #top-center,
+    #bottom-center {
+      grid-column: 2;
+    }
+
+    #top-right,
+    #bottom-right {
+      grid-column: 3;
+    }
+
+    #left-top,
+    #right-top {
+      grid-row: 1;
+    }
+
+    #left-middle,
+    #right-middle {
+      grid-row: 2;
+    }
+
+    #left-bottom,
+    #right-bottom {
+      grid-row: 3;
+    }
+
+    #top-left,
+    #bottom-left {
       text-align: left;
     }
 
@@ -321,71 +460,29 @@ export class PagedMargins extends LitElement {
 	}
 
 	render () {
+		const boxes = new Set(listedMarginBoxes(this.marginBoxNames));
 		return html`
-      <paged-margin-box id="top-left-corner" part="margin-box top left corner top-left-corner">
-        <slot name="top-left-corner"></slot>
-      </paged-margin-box>
-
-      <div id="top" part="margin-box-group margin-box-group-top">
-        <paged-margin-box id="top-left" part="margin-box top top-left">
-          <slot name="top-left"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="top-center" part="margin-box top top-center">
-          <slot name="top-center"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="top-right" part="margin-box top top-right">
-          <slot name="top-right"></slot>
-        </paged-margin-box>
-      </div>
-
-      <paged-margin-box id="top-right-corner" part="margin-box top right corner top-right-corner">
-        <slot name="top-right-corner"></slot>
-      </paged-margin-box>
-
-      <div id="left" part="margin-box-group margin-box-group-left">
-        <paged-margin-box id="left-top" part="margin-box left left-top">
-          <slot name="left-top"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="left-middle" part="margin-box left left-middle">
-          <slot name="left-middle"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="left-bottom" part="margin-box left left-bottom">
-          <slot name="left-bottom"></slot>
-        </paged-margin-box>
-      </div>
-
-      <div id="right" part="margin-box-group margin-box-group-right">
-        <paged-margin-box id="right-top" part="margin-box right right-top">
-          <slot name="right-top"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="right-middle" part="margin-box right right-middle">
-          <slot name="right-middle"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="right-bottom" part="margin-box right right-bottom">
-          <slot name="right-bottom"></slot>
-        </paged-margin-box>
-      </div>
-
-      <paged-margin-box id="bottom-left-corner" part="margin-box bottom left corner bottom-left-corner">
-        <slot name="bottom-left-corner"></slot>
-      </paged-margin-box>
-
-      <div id="bottom" part="margin-box-group margin-box-group-bottom">
-        <paged-margin-box id="bottom-left" part="margin-box bottom bottom-left">
-          <slot name="bottom-left"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="bottom-center" part="margin-box bottom bottom-center">
-          <slot name="bottom-center"></slot>
-        </paged-margin-box>
-        <paged-margin-box id="bottom-right" part="margin-box bottom bottom-right">
-          <slot name="bottom-right"></slot>
-        </paged-margin-box>
-      </div>
-
-      <paged-margin-box id="bottom-right-corner" part="margin-box bottom right corner bottom-right-corner">
-        <slot name="bottom-right-corner"></slot>
-      </paged-margin-box>
-    `;
+			${box(boxes, "top-left-corner")}
+			${any(boxes, "top-left", "top-center", "top-right") ? html`
+				<div id="top" part="margin-box-group margin-box-group-top">
+					${box(boxes, "top-left")} ${box(boxes, "top-center")} ${box(boxes, "top-right")}
+				</div>` : nothing}
+			${box(boxes, "top-right-corner")}
+			${any(boxes, "left-top", "left-middle", "left-bottom") ? html`
+				<div id="left" part="margin-box-group margin-box-group-left">
+					${box(boxes, "left-top")} ${box(boxes, "left-middle")} ${box(boxes, "left-bottom")}
+				</div>` : nothing}
+			${any(boxes, "right-top", "right-middle", "right-bottom") ? html`
+				<div id="right" part="margin-box-group margin-box-group-right">
+					${box(boxes, "right-top")} ${box(boxes, "right-middle")} ${box(boxes, "right-bottom")}
+				</div>` : nothing}
+			${box(boxes, "bottom-left-corner")}
+			${any(boxes, "bottom-left", "bottom-center", "bottom-right") ? html`
+				<div id="bottom" part="margin-box-group margin-box-group-bottom">
+					${box(boxes, "bottom-left")} ${box(boxes, "bottom-center")} ${box(boxes, "bottom-right")}
+				</div>` : nothing}
+			${box(boxes, "bottom-right-corner")}
+		`;
 	}
 }
 

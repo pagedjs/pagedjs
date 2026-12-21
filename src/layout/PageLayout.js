@@ -1,6 +1,6 @@
 import { Fragmenter, PageResolver } from "@pagedjs/fragmentainers";
 import { buildAtPageRules } from "../print-stylesheet/utils/buildAtPageRules.js";
-import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
+import { PageCascade, partStyledMarginBoxes } from "../print-stylesheet/utils/pageCascade.js";
 import "../components.js";
 // Registers the paged handler catalog, which every flow created here copies.
 import "../handlers/index.js";
@@ -33,6 +33,7 @@ export class PageLayout {
 	#resolver;
 	#fragmenter;
 	#cascade;
+	#styledBoxes;
 	#indexOffset;
 	#styles = null;
 	#pageStyle;
@@ -76,6 +77,7 @@ export class PageLayout {
 
 			this.#resolver = new PageResolver(this.#pageData);
 			this.#cascade = new PageCascade(this.#pageData, this.#resolver.pageRules);
+			this.#styledBoxes = partStyledMarginBoxes(styles);
 			onResolver?.(this.#resolver);
 
 			this.#fragmenter = new Fragmenter(source, { ...options, styles, resolver: this.#resolver });
@@ -191,7 +193,7 @@ export class PageLayout {
 
 	#compose(fragmentainer, page = document.createElement("paged-page")) {
 		const constraints = fragmentainer.constraints ?? {};
-		const { marks } = this.#cascade.resolve(constraints.matchedRules);
+		const { marks, marginBoxes } = this.#cascade.resolve(constraints.matchedRules);
 		page.setPageStates({
 			name: fragmentainer.namedPage,
 			blank: constraints.isBlank,
@@ -203,6 +205,10 @@ export class PageLayout {
 		page.replaceChildren(fragmentainer);
 		this.#fragmentainers.set(page, fragmentainer);
 		for (const handler of this.#fragmenter.handlers) handler.afterPage?.({ page, fragmentainer });
+		// Handlers slot content into margin boxes, so the list is made after them.
+		const boxes = new Set([...marginBoxes, ...this.#styledBoxes]);
+		for (const child of page.children) if (child.slot) boxes.add(child.slot);
+		page.marginBoxNames = [...boxes].join(" ");
 		return page;
 	}
 

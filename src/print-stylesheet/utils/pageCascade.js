@@ -1,3 +1,11 @@
+import { MARGIN_BOX_NAMES } from "./pageData.js";
+
+// css-page-3 §5.2: a box is generated only when its computed `content` is not
+// `none`, and `normal` computes to `none` on a margin box. `initial`, `unset`
+// and `inherit` all reach `normal`: `content` is not inherited and the page
+// context's own `content` is `normal`.
+const UNGENERATED_CONTENT = new Set(["none", "normal", "initial", "unset", "inherit"]);
+
 /**
  * The `@page` rule whose declaration of a property wins the page cascade.
  *
@@ -63,20 +71,33 @@ export class PageCascade {
 	/**
 	 * The cascaded values for one page.
 	 *
-	 * @param {Array<object>} matchedRules - `PageConstraints.matchedRules`, in
-	 *   source order.
-	 * @returns {{ marks: string|null }} `marks` as written, or null when no
-	 *   matched rule sets it.
+	 * @param {Array<object>} matchedRules - `PageConstraints.matchedRules`, or
+	 *   `PageResolver.matchRules()`.
+	 * @returns {{ marks: string|null, content: Map<string, string>, marginBoxes: string[] }}
+	 *   `marks` as written, or null when no matched rule sets it; each margin
+	 *   box's winning `content`; and the boxes that content generates. The
+	 *   same object is returned for the same rules.
 	 */
 	resolve(matchedRules = []) {
-		const indices = matchedRules.map((rule) => this.#indices.get(rule)).filter((index) => index != null);
+		const indices = matchedRules.map((rule) => this.#indices.get(rule))
+			.filter((index) => this.#pageData[index]).sort((a, b) => a - b);
 		const key = indices.join(",");
 		let result = this.#cache.get(key);
 		if (result) return result;
 
 		const rules = indices.map((index) => this.#pageData[index]);
+		const content = new Map();
+		for (const box of MARGIN_BOX_NAMES) {
+			const winner = cascadePageRule(rules, "content",
+				(rule) => rule.marginBoxes?.[box]?.content,
+				(rule) => !!rule.marginBoxes?.[box]?.important?.content);
+			if (winner) content.set(box, winner.marginBoxes[box].content);
+		}
 		result = {
 			marks: cascadePageRule(rules, "marks", (rule) => rule.marks)?.marks ?? null,
+			content,
+			marginBoxes: [...content].filter(([, value]) => !UNGENERATED_CONTENT.has(value.toLowerCase()))
+				.map(([box]) => box),
 		};
 		this.#cache.set(key, result);
 		return result;
@@ -109,4 +130,31 @@ function compareSpecificity(a, b) {
 		if (a[index] !== b[index]) return a[index] - b[index];
 	}
 	return 0;
+}
+
+/**
+ * The margin boxes a style rule outside `@page` selects by name through
+ * `::part()`, such as `paged-page::part(top-center)`. Such a rule styles
+ * the box whether or not its `content` generates it, so the box is kept.
+ *
+ * @param {CSSStyleSheet|null} sheet - The built print stylesheet.
+ * @returns {Set<string>} Box names.
+ */
+export function partStyledMarginBoxes(sheet) {
+	const boxes = new Set();
+	const visit = (rules) => {
+		for (const rule of rules ?? []) {
+			const fromPage = rule.selectorText?.includes(":where(paged-margins[slot=\"margins\"])::part(");
+			if (rule.selectorText && !fromPage) {
+				for (const [, names] of rule.selectorText.matchAll(/::part\(([^)]*)\)/g)) {
+					for (const name of names.trim().split(/\s+/)) {
+						if (MARGIN_BOX_NAMES.has(name)) boxes.add(name);
+					}
+				}
+			}
+			visit(rule.cssRules);
+		}
+	};
+	visit(sheet?.cssRules);
+	return boxes;
 }

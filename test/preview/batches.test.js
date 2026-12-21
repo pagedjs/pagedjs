@@ -519,7 +519,7 @@ test("settles page components before rendered and afterPreview", async ({ page }
 		const afterPageSettled = [...order];
 		previewer.destroy();
 		return { beforePageSettled, afterPageSettled };
-	}, "@page { size: 300px 200px; margin: 10px; } p { margin: 0; }");
+	}, "@page { size: 300px 200px; margin: 10px; @top-center { content: \"Title\" } } p { margin: 0; }");
 
 	expect(result.beforePageSettled).toEqual(["page"]);
 	expect(result.afterPageSettled).toEqual([

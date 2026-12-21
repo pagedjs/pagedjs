@@ -139,6 +139,7 @@ Below is an SVG illustrating how `<paged-page>` constructs its layout:
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
 | marks | marks | string \| null | `null` | `"crop"` and/or `"cross"`; reflected. |
+| marginBoxNames | margin-boxes | string \| null | `null` | Passed to the default `<paged-margins>`: when set, only the listed margin boxes render; reflected. |
 
 - - -
 

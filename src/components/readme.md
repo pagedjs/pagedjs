@@ -121,6 +121,7 @@ Note: marks render only when the bleed is bigger than 0.
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
 | marks | marks | string \| null | `null` | Defines which marks are displayed. Valid values are: `"crop"`, `"cross"` or `"crop cross"`; reflected. |
+| marginBoxNames | margin-boxes | string \| null | `null` | Passed to the default `<paged-margins>`: when set, only the listed margin boxes render. A preview sets it per page to the boxes whose cascaded `content` is not `none` or `normal` (css-page-3 §5.2), those with a slotted child, and those a stylesheet styles through `::part()`. |
 
 ---
 
@@ -417,6 +418,7 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 | Property | Attribute | Type | Default | Description |
 | -------- | --------- | ---- | ------- | ----------- |
 | marginBoxes | | { str: MarginBox \| null} \| null | | Returns a dictionary with the MarginBoxes or null. Keys are the names of the page-margin boxes. |
+| marginBoxNames | margin-boxes | string \| null | `null` | Space-separated box names. When set, only the listed boxes render, and a group only when it holds a listed box; `marginBoxes` is null for the rest. Absent, all 16 render. Reflected. |
 
 
 #### Slots

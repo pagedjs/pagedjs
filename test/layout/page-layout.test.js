@@ -371,3 +371,34 @@ test("registers the paged handlers without the package entry", async ({ page }) 
 	});
 	expect(values).toEqual(["1", "2"]);
 });
+
+test("lists the margin boxes each page generates, styles or fills, also when a page is reused", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { PageLayout } = await import("pagedjs/layout/PageLayout.js");
+		const { PrintStyleSheet } = await import("pagedjs/print-stylesheet/PrintStyleSheet.js");
+		const styles = await PrintStyleSheet.fromText(`
+			@page { size: 300px 200px; margin: 30px; @top-left { content: "Book"; } @top-center { content: element(title); } }
+			@page :first { @top-left { content: none; } @top-center { content: none; } }
+			paged-page::part(bottom-right) { background: green; }
+			h1 { position: running(title); }
+			p { margin: 0; break-after: page; }
+		`);
+		const source = document.createElement("template");
+		source.innerHTML = "<h1>Title</h1><p>one</p><p>two</p>";
+		const layout = new PageLayout(source.content, { styles });
+		try {
+			const [first, second] = [...layout];
+			const progressive = [first, second].map((item) => item.marginBoxNames);
+			// The second page's fragment lands in the page that was first.
+			const [reused] = layout.flow({ start: 1, stop: 2, pages: [undefined, first] });
+			return { progressive, same: reused === first, reused: reused.marginBoxNames };
+		} finally {
+			layout.destroy();
+		}
+	});
+	expect(result).toEqual({
+		progressive: ["bottom-right", "top-left top-center bottom-right"],
+		same: true,
+		reused: "top-left top-center bottom-right",
+	});
+});

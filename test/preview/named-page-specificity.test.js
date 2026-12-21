@@ -21,19 +21,17 @@ for (const namedFirst of [true, false]) {
 			await preview.preview("<section>Body</section>", [{ css }], document.body);
 			const pagedPage = preview.pages[0];
 			await pagedPage.updateComplete;
-			const box = pagedPage.marginsArea.marginBoxes.topRight;
 			return {
 				name: pagedPage.name,
 				background: getComputedStyle(pagedPage).backgroundColor,
-				color: getComputedStyle(box).color,
-				content: getComputedStyle(box, "::before").content,
+				// css-page-3 §5.2: the winning `content: none` generates no box.
+				topRight: pagedPage.marginsArea.marginBoxes.topRight,
 			};
 		}, namedFirst);
 		expect(result).toEqual({
 			name: "part",
 			background: "rgb(0, 128, 0)",
-			color: "rgb(0, 128, 0)",
-			content: "none",
+			topRight: null,
 		});
 		expect((await renderedText(page, "paged-page")).trim()).toBe("Body");
 	});

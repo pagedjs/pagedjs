@@ -1,4 +1,5 @@
 import { LayoutHandler } from "@pagedjs/fragmentainers/handlers.js";
+import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import {
 	exitValue,
 	isIdentifier,
@@ -38,24 +39,6 @@ const runningElementRules = [
 const ELEMENT_CALL = /\belement\(([^)]*)\)/i;
 
 /**
- * Order two `@page` rules by cascade layer: unlayered rules sort last.
- *
- * @param {{ layerOrder?: number|number[]|null }} a
- * @param {{ layerOrder?: number|number[]|null }} b
- * @returns {number} Negative when `a` is in the earlier layer.
- */
-function compareLayers(a, b) {
-	const left = [a.layerOrder ?? Infinity].flat();
-	const right = [b.layerOrder ?? Infinity].flat();
-	for (let depth = 0; depth < Math.max(left.length, right.length); depth++) {
-		const x = left[depth] ?? Infinity;
-		const y = right[depth] ?? Infinity;
-		if (x !== y) return x < y ? -1 : 1;
-	}
-	return 0;
-}
-
-/**
  * Running elements (css-gcpm-3 §1.2): `position: running(name)` takes an
  * element out of the flow, and `content: element(name, keyword)` projects it
  * into a page-margin box.
@@ -73,7 +56,7 @@ export class RunningElements extends LayoutHandler {
 	#entries = [];
 	#counter = 0;
 	#resolver = null;
-	#pageData = [];
+	#cascade = null;
 	#requests = new Map();
 	#placements = new WeakMap();
 
@@ -89,7 +72,8 @@ export class RunningElements extends LayoutHandler {
 	init({ options }) {
 		const sheet = [options.styles].flat().find((sheet) => typeof sheet?.toJSON === "function");
 		this.#resolver = options.resolver ?? null;
-		this.#pageData = sheet?.toJSON() ?? [];
+		const rules = this.#resolver?.pageRules;
+		this.#cascade = rules ? new PageCascade(sheet?.toJSON() ?? [], rules) : null;
 	}
 
 	matchRule({ rule }) {
@@ -176,27 +160,11 @@ export class RunningElements extends LayoutHandler {
 	 * @returns {Map<string, { name: string, keyword: string }>} Keyed by box name.
 	 */
 	#requestsFor({ pageIndex = 0, namedPage = null, isBlank = false } = {}) {
-		const rules = this.#resolver?.pageRules;
-		if (!rules) return new Map();
+		if (!this.#cascade) return new Map();
 
-		// Index-aligned with #pageData: the resolver is built from the same
-		// page data, but its PageRule keeps no margin boxes.
-		const matching = this.#resolver.matchRules(pageIndex, namedPage, isBlank)
-			.map((rule) => ({ rule, index: rules.indexOf(rule) }));
-		const key = matching.map(({ index }) => index).join(",");
-		let requests = this.#requests.get(key);
+		const { content } = this.#cascade.resolve(this.#resolver.matchRules(pageIndex, namedPage, isBlank));
+		let requests = this.#requests.get(content);
 		if (requests) return requests;
-
-		// Ascending cascade order: later layer, higher specificity, later source wins.
-		matching.sort((a, b) =>
-			compareLayers(a.rule, b.rule) || a.rule.compareSpecificity(b.rule) || a.index - b.index);
-		const content = new Map();
-		for (const { index } of matching) {
-			const boxes = this.#pageData[index]?.marginBoxes ?? {};
-			for (const [box, declarations] of Object.entries(boxes)) {
-				if (declarations.content != null) content.set(box, declarations.content);
-			}
-		}
 
 		requests = new Map();
 		for (const [box, value] of content) {
@@ -204,7 +172,7 @@ export class RunningElements extends LayoutHandler {
 			const request = call && parseOccurrenceCall(call[1].split(","));
 			if (request) requests.set(box, request);
 		}
-		this.#requests.set(key, requests);
+		this.#requests.set(content, requests);
 		return requests;
 	}
 

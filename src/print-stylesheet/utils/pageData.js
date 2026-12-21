@@ -107,8 +107,9 @@ export function collectAllPageData(ast, generate, onPage) {
 	return out;
 }
 /**
- * Declarations inside a single page-margin box, keyed by CSS property name.
- * @typedef {Object<string, string>} MarginBoxDeclarations
+ * Declarations inside a single page-margin box, keyed by CSS property name,
+ * plus `important`, which maps each `!important` property to true when any is.
+ * @typedef {Object<string, string|Object<string, boolean>>} MarginBoxDeclarations
  */
 
 /**
@@ -196,7 +197,9 @@ export function extractPageData(atruleNode, generate) {
 			if (c.block && c.block.children) {
 				c.block.children.forEach((dc) => {
 					if (!dc || dc.type !== "Declaration") return;
+					if (decls.important?.[dc.property] && !dc.important) return;
 					decls[dc.property] = generate(dc.value).trim();
+					if (dc.important) (decls.important ??= {})[dc.property] = true;
 				});
 			}
 			out.marginBoxes[c.name] = decls;

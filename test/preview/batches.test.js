@@ -496,14 +496,14 @@ test("settles page components before rendered and afterPreview", async ({ page }
 		});
 		previewer.addEventListener("rendered", () => {
 			order.push(
-				previewer.pages[0].marginsArea.marginBoxes.topCenter
+				previewer.pages[0].marginBoxes.topCenter
 					? "rendered:ready"
 					: "rendered:missing",
 			);
 		});
 		previewer.hooks.afterPreview.register(() => {
 			order.push(
-				previewer.pages[0].marginsArea.marginBoxes.topCenter
+				previewer.pages[0].marginBoxes.topCenter
 					? "afterPreview:ready"
 					: "afterPreview:missing",
 			);

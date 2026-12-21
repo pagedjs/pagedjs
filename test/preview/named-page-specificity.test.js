@@ -25,7 +25,7 @@ for (const namedFirst of [true, false]) {
 				name: pagedPage.name,
 				background: getComputedStyle(pagedPage).backgroundColor,
 				// css-page-3 §5.2: the winning `content: none` generates no box.
-				topRight: pagedPage.marginsArea.marginBoxes.topRight,
+				topRight: pagedPage.marginBoxes.topRight,
 			};
 		}, namedFirst);
 		expect(result).toEqual({

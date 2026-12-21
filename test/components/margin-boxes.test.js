@@ -10,15 +10,14 @@ test("a margin-boxes subset keeps each listed box's rectangle", async ({ page })
 			if (list != null) pagedPage.setAttribute("margin-boxes", list);
 			document.body.append(pagedPage);
 			await pagedPage.updateComplete;
-			await pagedPage.marginsArea.updateComplete;
 			const origin = pagedPage.getBoundingClientRect();
 			const boxes = Object.fromEntries(MARGIN_BOXES.map((name) => {
-				const box = pagedPage.marginsArea.shadowRoot.getElementById(name);
+				const box = pagedPage.shadowRoot.getElementById(name);
 				if (!box) return [name, null];
 				const { x, y, width, height } = box.getBoundingClientRect();
 				return [name, { x: x - origin.x, y: y - origin.y, width, height }];
 			}));
-			const groups = [...pagedPage.marginsArea.shadowRoot.querySelectorAll("[part~='margin-box-group']")].map((group) => group.id);
+			const groups = [...pagedPage.shadowRoot.querySelectorAll("[part~='margin-box-group']")].map((group) => group.id);
 			pagedPage.remove();
 			return { boxes, groups };
 		};
@@ -42,22 +41,21 @@ test("a margin-boxes subset keeps each listed box's rectangle", async ({ page })
 	}
 });
 
-test("a page without margin-boxes renders all sixteen boxes and forwards every slot", async ({ page }) => {
+test("a page without margin-boxes renders all sixteen boxes in its own root", async ({ page }) => {
 	const result = await page.evaluate(async () => {
 		await import("/src/components.js");
 		const pagedPage = document.createElement("paged-page");
 		document.body.append(pagedPage);
 		await pagedPage.updateComplete;
-		const margins = pagedPage.marginsArea;
 		const output = {
-			attribute: margins.hasAttribute("margin-boxes"),
-			boxes: Object.values(margins.marginBoxes).filter(Boolean).length,
-			forwarded: margins.querySelectorAll("slot").length,
+			margins: pagedPage.marginsArea,
+			boxes: Object.values(pagedPage.marginBoxes).filter((box) => box?.getRootNode() === pagedPage.shadowRoot).length,
+			slots: pagedPage.shadowRoot.querySelectorAll("paged-margin-box > slot").length,
 		};
 		pagedPage.remove();
 		return output;
 	});
-	expect(result).toEqual({ attribute: false, boxes: 16, forwarded: 16 });
+	expect(result).toEqual({ margins: null, boxes: 16, slots: 16 });
 });
 
 test("marginBoxes is null for a box margin-boxes leaves out", async ({ page }) => {

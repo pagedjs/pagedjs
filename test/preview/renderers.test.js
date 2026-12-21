@@ -135,7 +135,7 @@ async function describeRender({ method, css, html, grow }) {
 				sheet: box(item),
 				area: box(item.pageArea),
 				content: [...item.contentArea.querySelectorAll("*")].map(box),
-				margins: Object.entries(item.marginsArea.marginBoxes)
+				margins: Object.entries(item.marginBoxes)
 					.filter(([, element]) => element)
 					.map(([name, element]) => [name, getComputedStyle(element, "::before").content]),
 				marks: [...item.shadowRoot.querySelectorAll(".paged-crop, .paged-cross")].map(box),

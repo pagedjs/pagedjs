@@ -154,7 +154,15 @@ npm start      # dev server at http://localhost:9090/
 npm run build  # build dist/paged.js and dist/paged.polyfill.js
 npm test       # Playwright tests in test/
 npm run lint   # eslint src test specs
+npm run specs  # build the polyfill and run the print specs
 ```
+
+Use `npm run docker-specs` for consistent fonts and page breaks. Known
+failures are listed in [expected-failures.js](specs/test_helpers/expected-failures.js).
+Playwright reports an unexpected pass when one of these assertions starts passing.
+
+Set `PAGED_PDF_REVIEW=true` to include visual comparisons against the v0.5
+PDFs. `npm run docker-update-specs` replaces differing baselines.
 
 ## Community
 

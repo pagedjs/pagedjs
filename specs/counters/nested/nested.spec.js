@@ -1,5 +1,5 @@
-import { test, expect } from "../../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { test, expect, renderedText } from "../../test_helpers/fixtures.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
 
 
 test.describe("counter-pages", () => {
@@ -9,37 +9,37 @@ test.describe("counter-pages", () => {
 	});
 
 
-	test("should have a reset and increment on first h1", async () => {
-		let text = await page.$eval("[data-page-number='1'] .pagedjs_page_content h1", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel1 1 titleLevel2 0");
+	test("should render first h1 with number 1", async () => {
+		expect(await renderedText(page, "paged-page[index='0'] h1"))
+			.toBe("1. Lorem ipsum dolor sit amet");
 	});
 
-	test("should have a increment on first h2", async () => {
-		let text = await page.$eval("[data-page-number='1'] .pagedjs_page_content h2", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel2 1");
+	test("should render first h2 with number 1.1", async () => {
+		expect(await renderedText(page, "paged-page[index='0'] h2"))
+			.toBe("1. 1. Header 2");
 	});
 
-	test("should have a reset and increment on first h3", async () => {
-		let text = await page.$eval("[data-page-number='2'] .pagedjs_page_content h3", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel3 1");
+	test("should render first h3 with number 1.4.1", async () => {
+		expect(await renderedText(page, "paged-page[index='1'] h3"))
+			.toBe("1. 4. 1. Header 3");
 	});
 
-	test("should have a reset and increment on last h1", async () => {
-		let text = await page.$eval("[data-page-number='7'] .pagedjs_page_content h1", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel1 1 titleLevel2 -4");
+	test("should render last h1 with number 3", async () => {
+		expect(await renderedText(page, "paged-page[index='6'] h1"))
+			.toBe("3. Aliquam eget massa loborti");
 	});
 
-	test("should have a increment on last h2", async () => {
-		let text = await page.$eval("[data-page-number='8'] .pagedjs_page_content h2", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel2 1");
+	test("should render first h2 on page 8 with number 3.3", async () => {
+		expect(await renderedText(page, "paged-page[index='7'] h2"))
+			.toBe("3. 3. Header 2");
 	});
 
-	test("should have a reset and increment on last h3", async () => {
-		let text = await page.$eval("[data-page-number='8'] .pagedjs_page_content h3", (r) => window.getComputedStyle(r)["counterIncrement"]);
-		expect(text).toContain("titleLevel3 0");
+	test("should render last h3 with number 3.4.1", async () => {
+		expect(await renderedText(page, "paged-page[index='7'] h3"))
+			.toBe("3. 4. 1. Header 3");
 	});
 
-	if (!DEBUG) {
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 

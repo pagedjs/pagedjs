@@ -39,8 +39,8 @@
     "lint": "eslint src test specs",
     "docker-build": "docker build -t pagedmedia/pagedjs .",
     "docker-test": "docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser pagedmedia/pagedjs npm test",
-    "docker-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" pagedmedia/pagedjs npm run specs",
-    "docker-update-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" pagedmedia/pagedjs npm run specs -- --update-snapshots=all"
+    "docker-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" -e PAGED_PDF_REVIEW pagedmedia/pagedjs npm run specs",
+    "docker-update-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" -e PAGED_PDF_REVIEW=true pagedmedia/pagedjs npm run specs -- --update-snapshots=all"
   },
   "repository": {
     "type": "git",

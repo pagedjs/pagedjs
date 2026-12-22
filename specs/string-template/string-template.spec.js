@@ -9,10 +9,10 @@ test.describe("string-template", () => {
 
 
 	test("should generate preview from string template", async () => {
-		const headings = await page.$$eval("#preview .pagedjs_page_content h1", (elements) =>
+		const headings = await page.$$eval("#preview paged-page h1", (elements) =>
 			elements.map((element) => element.textContent)
 		);
-		const paragraphs = await page.$$eval("#preview .pagedjs_page_content p", (elements) => elements.length);
+		const paragraphs = await page.$$eval("#preview paged-page p", (elements) => elements.length);
 		expect(headings).toEqual(["aaa", "bbb"]);
 		expect(paragraphs).toBe(2);
 	});

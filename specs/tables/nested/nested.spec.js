@@ -1,5 +1,7 @@
 import { test, expect } from "../../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { pagedTest as sourceTest } from "../../../test/browser-fixture.js";
+import { inspectTableConservation } from "../table-conservation.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
 
 
 test.describe("nested-tables", () => {
@@ -10,7 +12,7 @@ test.describe("nested-tables", () => {
 
 
 	test("should render 2 pages", async () => {
-		let pages = await page.$$eval(".pagedjs_page", (r) => {
+		let pages = await page.$$eval("paged-page", (r) => {
 			return r.length;
 		});
 
@@ -18,7 +20,7 @@ test.describe("nested-tables", () => {
 	});
 
 
-	if (!DEBUG) {
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 
@@ -27,3 +29,13 @@ test.describe("nested-tables", () => {
 	}
 }
 );
+
+sourceTest("conserves nested cells through their printable tails", async ({ page }) => {
+	const result = await inspectTableConservation(page, "nested/nested");
+	expect(result.pages).toBeGreaterThan(1);
+	expect(result.firstPageHasTable).toBe(true);
+	expect(result.complete).toBe(true);
+	expect(result.cells.filter((cell) => !cell.complete)).toEqual([]);
+	expect(result.cells.some((cell) => cell.pieces > 1)).toBe(true);
+	expect(result.outside).toEqual([]);
+});

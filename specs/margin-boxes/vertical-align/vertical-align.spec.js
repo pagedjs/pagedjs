@@ -1,5 +1,5 @@
-import { test, expect } from "../../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { test, expect, marginBoxStyle } from "../../test_helpers/fixtures.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
 
 
 test.describe("vertical-align", () => {
@@ -10,15 +10,27 @@ test.describe("vertical-align", () => {
 
 
 	test("Render the top-left at the top", async () => {
-		let pages = await page.$eval(".pagedjs_margin-top-left", (r) => {
-			return window.getComputedStyle(r)["align-items"];
-		});
+		let pages = await marginBoxStyle(page, 1, "top-left", "--paged-margin-vertical-position");
 
-		expect(pages).toEqual("flex-start");
+		expect(pages).toEqual("0%");
 	});
 
 
-	if (!DEBUG) {
+	test("Render the right-middle in the middle", async () => {
+		let pages = await marginBoxStyle(page, 1, "right-middle", "--paged-margin-vertical-position");
+
+		expect(pages).toEqual("50%");
+	});
+
+
+	test("Render the bottom-right at the bottom", async () => {
+		let pages = await marginBoxStyle(page, 1, "bottom-right", "--paged-margin-vertical-position");
+
+		expect(pages).toEqual("100%");
+	});
+
+
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 

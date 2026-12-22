@@ -1,5 +1,5 @@
 import { test, expect } from "../../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
 
 
 test.describe("break-elements", () => {
@@ -10,34 +10,32 @@ test.describe("break-elements", () => {
 
 
 	test("should render 2 pages", async () => {
-		let pages = await page.$$eval(".pagedjs_page", (r) => {
+		let pages = await page.$$eval("paged-page", (r) => {
 			return r.length;
 		});
 
 		expect(pages).toEqual(2);
 	});
 
-	// Note that this test really relies on the PDF matching. It is possible
-	// for the element to be there in the DOM but not be displayed (as it is
-	// with other tests).
 	test("should include point 9", async () => {
-		let tenthRowFirstData = await page.$eval("table tr:nth-child(10) td:nth-child(1)", (r) => {
-			return r.textContent;
-		});
-
-		expect(tenthRowFirstData).toEqual("9.");
+		const cell = page.locator("paged-page table td:first-child")
+			.filter({ hasText: /^\s*9\.\s*$/ });
+		await expect(cell).toHaveCount(1);
+		await expect(cell).toHaveText("9.");
+		const bounds = await cell.boundingBox();
+		expect(bounds?.width).toBeGreaterThan(0);
+		expect(bounds?.height).toBeGreaterThan(0);
 	});
 
 	test("should include point 9 on page 1", async () => {
-		let point9 = await page.$eval("table tr:nth-child(10) td:nth-child(1)", (r) => {
-			let pageId = r.closest(".pagedjs_page").dataset.pageNumber;
-			return pageId;
-		});
+		const point9 = await page.locator("paged-page table td:first-child")
+			.filter({ hasText: /^\s*9\.\s*$/ })
+			.evaluate((cell) => String(Number(cell.closest("paged-page").index) + 1));
 
 		expect(point9).toEqual("1");
 	});
 
-	if (!DEBUG) {
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 

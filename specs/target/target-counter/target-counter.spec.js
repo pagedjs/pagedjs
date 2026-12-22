@@ -1,8 +1,8 @@
 import { test, expect } from "../../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../../test_helpers/constants.js";
+import { renderedText } from "../../test_helpers/rendered-text.js";
 
 
-// the test for the target counters are problematics as we can’t find a way to find their value without recreating the whole thing in js.
 test.describe("target-counter", () => {
 	let page;
 	test.beforeAll(async ({ loadPage }) => {
@@ -11,17 +11,23 @@ test.describe("target-counter", () => {
 
 
 	test("Cross reference should include See p. text", async () => {
-		let text = await page.$eval("#ref-call", (r) => window.getComputedStyle(r, "::after").content);
-		expect(text).toContain("(See p. ");
+		const targetPage = await page.$eval("paged-page #ref", (target) =>
+			target.closest("paged-page").index + 1,
+		);
+		const text = await renderedText(page, "#ref-call");
+		expect(text.trim()).toBe(`(See p. ${targetPage})`);
 	});
 
 	test("link to element with ID \"chap2.dot\" must been parsed by the lib", async () => {
-		let text = await page.$eval("#dot-id", (r) => window.getComputedStyle(r, "::after").content);
-		expect(text).toContain("counter");
+		const targetPage = await page.$eval("paged-page [id='chap2.dot']", (target) =>
+			target.closest("paged-page").index + 1,
+		);
+		const text = await renderedText(page, "#dot-id > frag-pseudo");
+		expect(text).toBe(String(targetPage));
 	});
 
 
-	if (!DEBUG) {
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 

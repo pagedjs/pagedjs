@@ -1,5 +1,5 @@
 import { test, expect } from "../test_helpers/fixtures.js";
-import { DEBUG, PDF_SETTINGS } from "../test_helpers/constants.js";
+import { PDF_REVIEW, PDF_SETTINGS } from "../test_helpers/constants.js";
 
 
 test.describe("style-order-simple", () => {
@@ -8,8 +8,12 @@ test.describe("style-order-simple", () => {
 		page = await loadPage("styles/simple.html");
 	});
 
+	test("preserves the authored heading color", async () => {
+		await expect(page.locator("paged-page h1")).toHaveCSS("color", "rgb(255, 20, 147)");
+	});
 
-	if (!DEBUG) {
+
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 
@@ -24,8 +28,12 @@ test.describe("style-order-consecutive", () => {
 		page = await loadPage("styles/consecutive.html");
 	});
 
+	test("preserves the authored heading color", async () => {
+		await expect(page.locator("paged-page h1")).toHaveCSS("color", "rgb(0, 0, 255)");
+	});
 
-	if (!DEBUG) {
+
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 
@@ -40,8 +48,12 @@ test.describe("style-order-scattered", () => {
 		page = await loadPage("styles/scattered.html");
 	});
 
+	test("preserves the authored heading color", async () => {
+		await expect(page.locator("paged-page h1")).toHaveCSS("color", "rgb(128, 0, 128)");
+	});
 
-	if (!DEBUG) {
+
+	if (PDF_REVIEW) {
 		test("should create a pdf", async () => {
 			let pdf = await page.pdf(PDF_SETTINGS);
 

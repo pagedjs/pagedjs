@@ -3,271 +3,162 @@
 Paged.js - Paged Media Tools
 ===========
 
-Paged.js is an open-source library to display paginated content in the browser and to generate print books using web technology.
+CSS Paged Media layout, preview, and polyfill for the browser. Implements
+features of the CSS [Paged Media](https://www.w3.org/TR/css-page-3/) and
+[Generated Content for Paged Media](https://www.w3.org/TR/css-gcpm-3/) modules.
 
-It contains a set of handlers for CSS transformations and fragmented layout which polyfill the [Paged Media](https://www.w3.org/TR/css-page-3/) and [Generated Content](https://www.w3.org/TR/css-gcpm-3/) CSS modules, along with hooks to create new handlers for custom properties.
+Examples:
 
-The currently supported properties can be found on [the pagedjs website](https://pagedjs.org/en/documentation/14-supported-feature-of-the-w3c-specifications/).
+- [Alice's Adventures in Wonderland](https://pagedjs.github.io/pagedjs-examples/alice-in-wonderland/)
+- [Auroræ: Their Characters and Spectra](https://pagedjs.github.io/pagedjs-examples/aurorae/)
+- [Report on the Geology of the Henry Mountains](https://pagedjs.github.io/pagedjs-examples/henry-mountains/)
+- [Moby-Dick](https://pagedjs.github.io/pagedjs-examples/moby-dick/)
 
-A quick overview to getting started with Paged Media CSS and Paged.js is available on [pagedjs.org/en/documentation](https://pagedjs.org/en/documentation/).
+More sample publications are available at
+[pagedjs.github.io/pagedjs-examples](https://pagedjs.github.io/pagedjs-examples/)
+and in the [pagedjs-examples repository](https://github.com/pagedjs/pagedjs-examples).
 
-## NPM Module
+## Package
+
 ```sh
-$ npm install pagedjs
+npm install pagedjs@alpha
 ```
 
 ```js
-import { Previewer } from 'pagedjs';
+import { PagedPreview } from "pagedjs";
 
-let paged = new Previewer();
-let flow = paged.preview(DOMContent, ["path/to/css/file.css"], document.body).then((flow) => {
-	console.log("Rendered", flow.total, "pages.");
-})
+const preview = new PagedPreview();
+const flow = await preview.preview(content, ["path/to/css/file.css"], document.body);
+console.log("Rendered", flow.fragments.length, "pages.");
 ```
+
+Options, events, and `preview.hooks` are documented in [`src/preview/PagedPreview.js`](src/preview/PagedPreview.js).
 
 ## Polyfill
 
-Add the the `paged.polyfill.js` script to replace all `@page` css and render the html page with the Paged Media styles applied:
+Add `paged.polyfill.js` to paginate an HTML page automatically:
 
 ```html
-<script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
+<script src="https://unpkg.com/pagedjs@alpha/dist/paged.polyfill.js"></script>
 ```
 
-Try the [polyfill with Aurorae](https://s3.amazonaws.com/pagedmedia/pagedjs/examples/polyfill.html).
-
-By default the polyfill will run automatically as soon as the DOM is ready.
-However, you can add an async `before` function or return a Promise to delay the polyfill starting.
+Set `window.PagedConfig` before loading the script to delay rendering with
+`before` or run code after rendering with `after`:
 
 ```html
 <script>
 	window.PagedConfig = {
-		before: () => {
-			return new Promise((resolve, reject) => {
-				setTimeout(() => { resolve() }, 1000);
-			})
-		},
-		after: (flow) => { console.log("after", flow) },
+		before: () => document.fonts.ready,
+		after: (flow) => console.log("Rendered", flow.fragments.length, "pages."),
 	};
 </script>
+<script src="https://unpkg.com/pagedjs@alpha/dist/paged.polyfill.js"></script>
 ```
 
-Otherwise you can disable `auto` running the previewer and call `window.PagedPolyfill.preview();`
-whenever you want to start.
+Set `auto: false` in `PagedConfig` to disable automatic rendering and call
+`window.PagedPolyfill.preview()` manually. Full options are documented in
+[`src/polyfill.js`](src/polyfill.js).
 
-```html
-<script>
-	window.PagedConfig = {
-		auto: false,
-		after: (flow) => { console.log("after", flow) },
-	};
+## Components
 
-	setTimeout(() => {
-		window.PagedPolyfill.preview();
-	}, 1000);
-</script>
-```
-
-## Using with a Content Security Policy
-
-In the event you are using a Content Security Policy to lock down what styles and scripts can be used,
-you can configure Paged.js to set a nonce for any style elements it creates.
-
-### NPM Module
-
-When using the NPM Module, you can pass the nonce into the options of the previewer:
+Pages render with `<paged-document>` and `<paged-page>` web components, which
+can also be imported standalone:
 
 ```js
-import { Previewer } from 'pagedjs';
-
-let paged = new Previewer({ cspNonce: someNonceValue });
+import "pagedjs/components.js";
 ```
-
-### Polyfill
-
-When using the polyfill, you can set the nonce into the `window.PagedConfig` object:
 
 ```html
-<script>
-	window.PagedConfig = {
-		auto: false,
-		after: (flow) => { console.log("after", flow) },
-		settings: { cspNonce: someNonceValue },
-	};
-</script>
+<paged-document>
+	<paged-page width="148mm" height="210mm" margin="20mm" inject>
+		<span slot="top-center">Chapter One</span>
+		<h1>Page One</h1>
+		<p>Content in the page area.</p>
+	</paged-page>
+</paged-document>
 ```
 
-## Chunker
-Chunks up a document into paged media flows and applies print classes.
+- `<paged-document>` indexes its pages and maintains the `page` and `pages` counters.
+- `<paged-page>` lays out the sheet grid (bleed, margins, marks, and page area).
+- `@page` states reflect onto `<paged-page>` as `:state(first)`, `:state(left)`, `:state(right)`, and `:state(blank)`.
+- Margin boxes are exposed as CSS `::part()` names and matching slots (`slot="top-center"`).
+- Adding `inject` adopts a matching `@page` print rule for that page's dimensions.
 
-Examples:
+See [`src/components/PagedPage/PagedPage.js`](src/components/PagedPage/PagedPage.js)
+for full attributes and slots.
 
-* Process the [first 50 pages of Moby Dick](https://s3.amazonaws.com/pagedmedia/pagedjs/examples/index.html).
-* Upload and [chunk an Epub using Epub.js](https://s3.amazonaws.com/pagedmedia/pagedjs/examples/epub.html).
+## Handlers
 
-## Polisher
-Converts `@page` css to classes, and applies counters and content.
+Handlers extend Paged.js with custom CSS transformations, DOM preparation, and
+per-page layout or composition hooks. Paged.js implements its own paged-media
+features (`Footnote`, `PageCounter`, `NamedStrings`, `RunningElements`,
+`TargetText`, `TargetCounters` in [`src/handlers/`](src/handlers/)) on the same
+`LayoutHandler` interface.
 
-Examples:
-
-* Test [styles for print](https://s3.amazonaws.com/pagedmedia/pagedjs/examples/polisher.html).
-
-### CLI
-
-Command line interface to render out PDFs of HTML files using Puppeteer: [https://github.com/pagedjs/pagedjs-cli](https://github.com/pagedjs/pagedjs-cli).
-
-## Module
-
-Modules are groups of handlers for that apply the layout and styles of a CSS module, such as Generated Content.
-
-New handlers can be registered from `import { registerHandlers } from 'pagedjs'` or by calling `Paged.registerHandlers` on an html page.
-
-```html
-<script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
-<script>
-	class MyHandler extends Paged.Handler {
-		constructor(chunker, polisher, caller) {
-			super(chunker, polisher, caller);
-		}
-
-		afterPageLayout(pageFragment, page) {
-			console.log(pageFragment);
-		}
-	}
-	Paged.registerHandlers(MyHandler);
-</script>
-```
-
-Handlers have methods that correspond to the hooks for the parsing, layout and rendering of the Chunker and Polisher. Returning a promise or `async` function from a method in a handler will complete that task before continuing with the other registered methods for that hook.
+Register a subclass with `Fragmenter.handlers.register()` before `preview()`
+(or `Paged.Fragmenter.handlers.register()` inside `PagedConfig.before` with the
+polyfill). Handler hooks are synchronous; async work runs in
+`PagedConfig.before` or `preview.hooks`.
 
 ```js
-// Previewer
-beforePreview(content, renderTo)
-afterPreview(pages)
+import { Fragmenter, LayoutHandler } from "pagedjs";
 
-// Chunker
-beforeParsed(content)
-filter(content)
-afterParsed(parsed)
-beforePageLayout(page)
-onPageLayout(pageWrapper, breakToken, layout);
-afterPageLayout(pageElement, page, breakToken)
-finalizePage(pageElement, page, breakToken)
-afterRendered(pages)
+class MyHandler extends LayoutHandler {
+	// CSS transformer rules
+	// type: "declaration" | "function" | "at-rule" | "media-query" | "rule" | "selector" | "pseudo" | "url"
+	static rules = [/* { type, match, transform } */];
 
-// Polisher
-beforeTreeParse(text, sheet)
-beforeTreeWalk(ast)
-afterTreeWalk(ast, sheet)
-onUrl(urlNode)
-onAtPage(atPageNode)
-onRule(ruleNode)
-onDeclaration(declarationNode, ruleNode)
-onContent(contentNode, declarationNode, ruleNode)
+	// After flow construction
+	init({ options }) {}
+	// Per surviving CSS rule and its enclosing conditions
+	matchRule({ rule, wrappers }) {}
+	// Append CSS strings to the flow sheet
+	appendRules({ rules }) {}
+	// Before layout, on the source tree
+	prepareContent({ content }) {}
+	// Before measuring a connected segment
+	beforeMeasure({ root, segment, pass }) {}
+	// After measuring a segment
+	afterMeasure({ root, segment, pass }) {}
+	// After a layout pass; can request invalidation or rebuild
+	afterPass({ fragments, locate }) {}
+	// Once all layout passes settle
+	afterLayout({ fragments, locate }) {}
+	// After composing a <fragment-container>
+	afterCompose({ element, fragment }) {}
+	// After PagedPreview builds a <paged-page>
+	afterPage({ page, fragmentainer }) {}
+	// Undo prepareContent changes when restoring source
+	restoreContent({ content }) {}
+	// When the flow is destroyed
+	destroy() {}
+}
 
-// Layout
-layoutNode(node)
-renderNode(node, sourceNode, layout)
-onOverflow(overflow, rendered, bounds)
-onBreakToken(breakToken, overflow, rendered)
-afterOverflowRemoved(removed, rendered)
-beforeRenderResult(breakToken, pageWrapper)
+Fragmenter.handlers.register(MyHandler);
 ```
 
-## How Pagedjs processes content
-
-Chunker.flow()\
-└── Chunker.render() -> Looping through all pages\
-└──── Chunker.layout*() -> Handles overflowing pages, adding new ones\
-└────── Page.layout() -> Creates new Layout and waits for new Breaktoken\
-└──────── Layout.renderTo() -> Iterates through nodes\
-└────────── Layout.findBreakToken() -> Tries to find overflow/breaktoken
-
-## Setup
-Install dependencies
-```sh
-$ npm install
-```
+Handlers run in registration order, and Paged.js collects only the `rules`
+declared directly on each class. See the
+[@pagedjs/fragmentainers handler guide](https://github.com/pagedjs/fragmentainers/blob/main/docs/handlers.md)
+for `FlowContext`, space reservations, layout passes, composition, and parallel
+flows.
 
 ## Development
-Run the local dev-server with livereload and autocompile on [http://localhost:9090/](http://localhost:9090/)
+
 ```sh
-$ npm start
+npm install
+npm start      # dev server at http://localhost:9090/
+npm run build  # build dist/paged.js and dist/paged.polyfill.js
+npm test       # Playwright tests in test/
+npm run lint   # eslint src test specs
 ```
 
-## Deployment
-Build the `dist` output: `dist/paged.js` (ES module) and `dist/paged.polyfill.js`
-(minified IIFE that runs on load).
-```sh
-$ npm run build
-```
+## Community
 
-## Testing
-
-Current-engine tests run in Chromium with [Playwright](https://playwright.dev).
-
-### Tests
-
-Behavior tests under `test/`, one folder per `src/` area, load source modules
-directly through the browser import map. Every test gets a fresh page and treats
-browser errors as failures.
-
-```bash
-npm test
-```
-
-Use `PAGED_TEST_PORT` to override the behavior-test server port when running
-multiple checkouts at once.
-
-### Specs
-
-Browser specs use Playwright. This command builds the library and runs the specs:
-
-```bash
-npm run specs
-```
-
-PDF comparisons print each spec and compare it with the committed baseline PDF
-in the spec's `__pdf_snapshots__` folder. Both PDFs are rendered page by page
-with pdf.js on every run, so only the PDFs are committed; a failed comparison
-attaches the expected, actual and diff images of each differing page to the
-report in `test-results/specs`. Baselines are generated in the Docker image,
-since fonts change the layout, so refresh them with `npm run docker-update-specs`
-(see below) and review the changed pages before committing. A baseline is only
-rewritten when its pages render differently.
-
-Known failures are listed in `specs/test_helpers/expected-failures.js` and run as
-`test.fail()`, so a fix shows up as an unexpected pass.
-
-### Lint
-
-```bash
-npm run lint
-```
-
-### Docker
-
-The Docker image supplies the matching Playwright browsers, system dependencies,
-and fonts. Dependencies are installed from the lockfile with `npm ci`.
-
-```bash
-npm run docker-build
-npm run docker-test
-npm run docker-specs
-```
-
-The specs commands mount `specs` and `test-results`, so regenerated baselines and
-test artifacts are written back to the host. Regenerate the baselines with:
-
-```bash
-npm run docker-update-specs
-```
-
-To run the development server:
-
-```bash
-docker run --rm -p 9090:9090 pagedmedia/pagedjs
-```
+Chat on [Matrix](https://matrix.to/#/!yvXIwiIjybIgxBkMcv:matrix.org?via=matrix.org),
+report bugs on [GitHub issues](https://github.com/pagedjs/pagedjs/issues), or
+see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT License (MIT), which you can read [here](LICENSE.md)
+[MIT License](LICENSE.md)

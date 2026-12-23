@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: "@pagedjs/fragmentainers"
+      - dependency-name: "@pagedjs/css-transformer"
+    # A caret range on 0.0.x matches only that patch, so replace the range
+    # instead of widening it.
+    versioning-strategy: increase

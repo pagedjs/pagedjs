@@ -38,7 +38,7 @@ async function renderPages(data) {
 		}
 		return pages;
 	} finally {
-		await pdf.destroy();
+		await pdf.loadingTask.destroy();
 	}
 }
 

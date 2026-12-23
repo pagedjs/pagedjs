@@ -10,9 +10,11 @@ test.describe("undisplayed", () => {
 
 
 	test("should not break display: none elements to new page", async () => {
-		let pages = await page.$$eval(".pagedjs_page", (r) => r.length);
+		let pages = await page.$$eval("paged-page", (r) => r.length);
 		expect(pages).toBe(2);
+	});
 
+	test("preserves the trailing display: none element", async () => {
 		let el = await page.$("#displayNoneStyle");
 		expect(el).not.toBe(null);
 	});

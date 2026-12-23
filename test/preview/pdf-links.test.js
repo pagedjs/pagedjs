@@ -40,7 +40,7 @@ test("preserves external and in-document anchors in PDF output", async ({ page }
 		expect(destination).not.toBeNull();
 		expect(await pdf.getPageIndex(destination[0]) + 1).toBe(2);
 	} finally {
-		await pdf.destroy();
+		await pdf.loadingTask.destroy();
 		await page.evaluate(() => {
 			window.pdfLinkPreviewer.destroy();
 			delete window.pdfLinkPreviewer;

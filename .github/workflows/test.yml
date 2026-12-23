@@ -18,3 +18,5 @@ jobs:
       - run: docker run --rm pagedmedia/pagedjs npx eslint specs eslint.config.js vite.config.js
 
       - run: docker run --rm pagedmedia/pagedjs npm test
+
+      - run: docker run --rm pagedmedia/pagedjs npm run specs

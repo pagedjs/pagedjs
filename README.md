@@ -154,6 +154,11 @@ npm start      # dev server at http://localhost:9090/
 npm run build  # build dist/paged.js and dist/paged.polyfill.js
 npm test       # Playwright tests in test/
 npm run lint   # eslint src test specs
+npm run specs  # build and run the print specs
+
+npm run docker-specs                        # run specs in Docker
+PAGED_PDF_REVIEW=true npm run docker-specs  # also compare PDFs
+npm run docker-update-specs                 # update PDF baselines
 ```
 
 ## Community

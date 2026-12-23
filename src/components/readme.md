@@ -47,6 +47,16 @@ This allows to target this page with CSS:
 @page cover {   size: 210mm 297mm;   margin: 0; }
 ```
 
+### Margin content
+
+A child of the page with a margin-box name as its `slot` renders in that box:
+
+```html
+<paged-page>
+    <span slot="top-center">Header</span>
+</paged-page>
+```
+
 ### Custom margins
 
 Override the default `<paged-margins>` by providing your own and assign it to the slot `margins`:

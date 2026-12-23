@@ -1,7 +1,7 @@
 import { LitElement, html, css, unsafeCSS } from "lit";
 import { cross } from "../utils/assets.js";
 import { expandBleed } from "../utils/bleed.js";
-import "../PagedMargins/PagedMargins.js";
+import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
 
 /**
  * `<paged-page>` — A printable, CSS-controlled page component with support for
@@ -19,6 +19,8 @@ import "../PagedMargins/PagedMargins.js";
  * @slot - Main content of the page, placed inside the page-area grid region.
  * @slot margins - Slot to insert custom margins; replaces the default
  *   paged-margins component.
+ * @slot top-center - Content for the top-center box of the default
+ *   paged-margins. Likewise for each name in `MARGIN_BOXES`.
  *
  * @csspart page-area - The main printable content area.
  *
@@ -393,6 +395,30 @@ export class PagedPage extends LitElement {
     return this.querySelector(":scope > :not([slot])") ?? null;
   }
 
+  /**
+   * Returns the assigned `<paged-margins>` element or the default fallback.
+   *
+   * @returns {Element|null} The margins element, or `null` when unavailable.
+   */
+  get marginsArea() {
+    const slot = this.renderRoot?.querySelector("slot[name='margins']");
+    const assigned = slot?.assignedElements({ flatten: true }) ?? [];
+    return assigned.find((node) => node.localName === "paged-margins") ?? null;
+  }
+
+  /**
+   * Wait for this page's Lit update, then its active margins component.
+   * Awaiting these updates leaves the main thread available; paint is not awaited.
+   *
+   * @returns {Promise<boolean>} This page's original Lit result: true if its
+   *   update scheduled no further update. Child results are not combined.
+   */
+  async getUpdateComplete() {
+    const result = await super.getUpdateComplete();
+    await this.marginsArea?.updateComplete;
+    return result;
+  }
+
   firstUpdated() {
     this.dispatchEvent(
       new CustomEvent("first-updated", { detail: null, bubbles: false }),
@@ -458,6 +484,7 @@ export class PagedPage extends LitElement {
               bottom-left-corner, bottom-left, bottom-center, bottom-right,
               bottom-right-corner"
             >
+            	${MARGIN_BOXES.map((box) => html`<slot name=${box} slot=${box}></slot>`)}
             </paged-margins>
           </slot>
         </div>

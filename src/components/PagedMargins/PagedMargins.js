@@ -34,7 +34,6 @@ export class PagedMarginBox extends LitElement {
       .assignedElements({ flatten: true }) ?? null;
   }
 
-
   render () {
     return html`<slot></slot>`;
   }
@@ -82,6 +81,29 @@ export class PagedMarginContent extends LitElement {
  * @property {null|PagedMarginBox} bottomRight - the bottom right PagedMarginBox, or null
  * @property {null|PagedMarginBox} bottomRightCorner - the bottom right corner PagedMarginBox, or null
  */
+
+/**
+ * The sixteen page-margin boxes, in spec order (css-page-3 §5).
+ * https://www.w3.org/TR/css-page-3/#margin-boxes
+ */
+export const MARGIN_BOXES = [
+	"top-left-corner",
+	"top-left",
+	"top-center",
+	"top-right",
+	"top-right-corner",
+	"left-top",
+	"left-middle",
+	"left-bottom",
+	"right-top",
+	"right-middle",
+	"right-bottom",
+	"bottom-left-corner",
+	"bottom-left",
+	"bottom-center",
+	"bottom-right",
+	"bottom-right-corner",
+];
 
 /**
  * `<paged-margins>` - A css-controlable component the renders the page-margin boxes.
@@ -289,6 +311,20 @@ export class PagedMargins extends LitElement {
     }
 
     return null;
+  }
+
+  /**
+   * Wait for this component's Lit update, then its internal margin boxes in parallel.
+   * Awaiting these updates leaves the main thread available; paint is not awaited.
+   *
+   * @returns {Promise<boolean>} This component's original Lit result: true if its
+   *   update scheduled no further update. Box results are not combined.
+   */
+  async getUpdateComplete() {
+    const result = await super.getUpdateComplete();
+    const boxes = this.renderRoot?.querySelectorAll('paged-margin-box') ?? [];
+    await Promise.all(Array.from(boxes, (box) => box.updateComplete));
+    return result;
   }
 
   render () {

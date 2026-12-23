@@ -30,3 +30,32 @@ test("exposes the extracted page rules as pageData and as its JSON form", async 
 	]);
 	expect(result.serialized).toEqual(result.pageData);
 });
+
+test("decides media queries on the page size against the default page", async ({ page }) => {
+	const { rules, sizes, frames } = await page.evaluate(async () => {
+		const { PrintStyleSheet } = await import("/src/print-stylesheet/PrintStyleSheet.js");
+		const sheet = await PrintStyleSheet.fromText(`
+			@page { size: A5 landscape }
+			@page wide { size: A3 }
+			@media (max-width: 800px) { .narrow { color: red } }
+			@media print and (min-width: 800px) { .wide { color: red } @page { size: A4 } }
+			@media not print and (min-width: 800px) { .not-wide { color: red } }
+			@media (orientation: portrait), (width > 50em) { .portrait { color: red } }
+			@media (min-width: 800px), (min-resolution: 999dppx) { .dense { color: red } }
+			@media screen, (min-width: 800px), pagedjs-ignore { .ignored { color: red } }
+		`);
+		return {
+			rules: [...sheet.cssRules].map((rule) => rule.cssText.replace(/\s+/g, " ")).filter((text) => text.includes("red")),
+			sizes: sheet.pageData.map(({ size }) => size),
+			frames: document.querySelectorAll("iframe").length,
+		};
+	});
+	expect(rules).toEqual([
+		".narrow { color: red; }",
+		".not-wide { color: red; }",
+		"@media (min-resolution: 999dppx) { .dense { color: red; } }",
+		"@media screen, (min-width: 800px), pagedjs-ignore { .ignored { color: red; } }",
+	]);
+	expect(sizes).toEqual(["A5 landscape", "A3"]);
+	expect(frames).toBe(0);
+});

@@ -63,9 +63,11 @@ const PAGE_DESCRIPTOR_FIELDS = new Map([
  * @param {(site: { pages: PageRule[], item: import("css-tree").ListItem, list: import("css-tree").List }) => void} [onPage]
  *   Called once per `@page` at-rule with the entries it produced and its
  *   item in its parent list, so a caller can place rules beside it.
+ * @param {(query: import("css-tree").MediaQuery) => boolean} [skipQuery]
+ *   Further media queries to treat as excluding print.
  * @returns {PageRule[]} Page rules in source order.
  */
-export function collectAllPageData(ast, generate, onPage) {
+export function collectAllPageData(ast, generate, onPage, skipQuery = () => false) {
 	const out = [];
 	const layers = new Map();
 	let anonymousLayers = 0;
@@ -106,7 +108,7 @@ export function collectAllPageData(ast, generate, onPage) {
 			if (node.name.toLowerCase() === "media") {
 				const queries = node.prelude?.children?.toArray()
 					.find((child) => child.type === "MediaQueryList");
-				if (queries?.children?.toArray().every((query) => classifyPrintMedia(query) === "exclude")) return;
+				if (queries?.children?.toArray().every((query) => classifyPrintMedia(query) === "exclude" || skipQuery(query))) return;
 			}
 		}
 		node.children?.forEach((child, childItem, childList) => visit(child, layer, childItem, childList));

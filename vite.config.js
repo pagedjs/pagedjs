@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
-import { resolve } from "path";
+import { dirname, resolve } from "path";
 import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
 
 const pkg = JSON.parse(readFileSync("./package.json", "utf-8"));
 const banner = `/*! @license Paged.js v${pkg.version} | MIT | https://github.com/pagedjs/pagedjs */`;
@@ -19,12 +20,26 @@ function bannerPlugin() {
 	};
 }
 
+function transformerNoticesPlugin() {
+	return {
+		name: "transformer-notices",
+		generateBundle() {
+			const entry = fileURLToPath(import.meta.resolve("@pagedjs/css-transformer"));
+			this.emitFile({
+				type: "asset",
+				fileName: "THIRD-PARTY-NOTICES.txt",
+				source: readFileSync(resolve(dirname(entry), "THIRD-PARTY-NOTICES.txt"), "utf8"),
+			});
+		},
+	};
+}
+
 export default defineConfig(({ mode }) => {
 	if (mode === "polyfill") {
 		return {
 			build: {
 				lib: {
-					entry: resolve(__dirname, "src/polyfill/polyfill.js"),
+					entry: resolve(__dirname, "src/polyfill.js"),
 					name: "PagedPolyfill",
 					formats: ["iife"],
 					fileName: () => "paged.polyfill.js",
@@ -34,7 +49,7 @@ export default defineConfig(({ mode }) => {
 				minify: true,
 				emptyOutDir: false,
 			},
-			plugins: [bannerPlugin()],
+			plugins: [bannerPlugin(), transformerNoticesPlugin()],
 		};
 	}
 

@@ -1,4 +1,17 @@
-import { classifyPrintMedia } from "../utils/printMedia.js";
+import { classifyPrintMedia, testsPageSize } from "../utils/printMedia.js";
+
+const printOverIgnore = {
+	type: "at-rule",
+	match: ({ name, prelude }) => name.toLowerCase() === "media" &&
+		mediaQueries(prelude)?.some((query) => query.mediaType?.toLowerCase() === "print" && query.modifier?.toLowerCase() !== "not"),
+	transform: ({ prelude }) => {
+		// Print takes precedence: remove the opt-out before per-query edits
+		// replace print types with feature tests and lose that information.
+		mediaQueries(prelude).forEach((query, item, list) => {
+			if (isIgnoreMarker(query)) list.remove(item);
+		});
+	},
+};
 
 /**
  * Resolve `@media` against the medium the sheet is being generated for.
@@ -10,18 +23,7 @@ import { classifyPrintMedia } from "../utils/printMedia.js";
  * type, `not print and (...)` — are left alone.
  */
 export const atMediaRules = [
-	{
-		type: "at-rule",
-		match: ({ name, prelude }) => name.toLowerCase() === "media" &&
-			mediaQueries(prelude)?.some((query) => query.mediaType?.toLowerCase() === "print" && query.modifier?.toLowerCase() !== "not"),
-		transform: ({ prelude }) => {
-			// Print takes precedence: remove the opt-out before per-query edits
-			// replace print types with feature tests and lose that information.
-			mediaQueries(prelude).forEach((query, item, list) => {
-				if (isIgnoreMarker(query)) list.remove(item);
-			});
-		},
-	},
+	printOverIgnore,
 	{
 		type: "media-query",
 		match: (query) => !isIgnoredMedia(query) && classifyPrintMedia(query) === "match",
@@ -40,6 +42,24 @@ export const atMediaRules = [
 		transform: ({ condition }) => ({ query: condition }),
 	},
 ];
+
+/**
+ * Rules that decide the queries testing the page's size or orientation.
+ *
+ * @param {(query: string) => boolean} matches - Evaluates a query against the page.
+ * @returns {Array<{ type: string, match: Function, transform: Function }>}
+ */
+export function pageSizeMediaRules(matches) {
+	return [
+		printOverIgnore,
+		{
+			type: "media-query",
+			match: (ctx) => testsPageSize(ctx.query) && !isIgnoredMedia(ctx) && ["condition", "retain"].includes(classifyPrintMedia(ctx)),
+			// Outside printing the browser rejects the `print` type.
+			transform: ({ query }) => (matches(query.replace(/\bprint\b/i, "all")) ? { unwrap: true } : { remove: true }),
+		},
+	];
+}
 
 // Legacy opt-out: keep the entire query list so its screen branch still matches.
 function isIgnoredMedia({ list }) {

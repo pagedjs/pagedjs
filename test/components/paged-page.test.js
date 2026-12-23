@@ -99,8 +99,8 @@ test.describe("PagedPage", () => {
 				const page = document.createElement("paged-page");
 				document.body.appendChild(page);
 				await page.updateComplete;
-				values.push(page.marginsArea.marginBoxes.topCenter?.id);
-				values.push(page.marginsArea.marginBoxes.topCenter.slottedElements);
+				values.push(page.marginBoxes.topCenter?.id);
+				values.push(page.marginBoxes.topCenter.slottedElements);
 			} finally {
 				document.body.replaceChildren();
 				document.head.querySelectorAll("style[data-test]").forEach((style) => {
@@ -125,7 +125,7 @@ test.describe("PagedPage", () => {
 				page.appendChild(margins);
 				document.body.appendChild(page);
 				await page.updateComplete;
-				value = page.marginsArea.marginBoxes.bottomCenter?.id;
+				value = page.marginBoxes.bottomCenter?.id;
 			} finally {
 				document.body.replaceChildren();
 				document.head.querySelectorAll("style[data-test]").forEach((style) => {
@@ -137,7 +137,7 @@ test.describe("PagedPage", () => {
 		expect(value).toBe("bottom-center");
 	});
 
-	test("reaches the boxes of the default margins element the slot falls back to", async ({ page }) => {
+	test("reaches the page's own margin boxes when no margins element is slotted", async ({ page }) => {
 		const values = await page.evaluate(async () => {
 			await import("/src/components/PagedPage/PagedPage.js");
 			await import("/src/components/PagedMargins/PagedMargins.js");
@@ -148,7 +148,7 @@ test.describe("PagedPage", () => {
 				document.body.appendChild(page);
 				await settle(page);
 				values.push(page.marginsArea?.localName);
-				values.push(page.marginsArea.marginBoxes.topCenter?.id);
+				values.push(page.marginBoxes.topCenter?.id);
 			} finally {
 				document.body.replaceChildren();
 				document.head.querySelectorAll("style[data-test]").forEach((style) => {
@@ -157,7 +157,7 @@ test.describe("PagedPage", () => {
 			}
 			return values;
 		});
-		expect(values[0]).toBe("paged-margins");
+		expect(values[0]).toBe(undefined);
 		expect(values[1]).toBe("top-center");
 	});
 
@@ -175,7 +175,7 @@ test.describe("PagedPage", () => {
 				document.body.appendChild(page);
 				await settle(page);
 				values.push(page.marginsArea === margins);
-				values.push(page.marginsArea.marginBoxes.bottomCenter?.id);
+				values.push(page.marginBoxes.bottomCenter?.id);
 			} finally {
 				document.body.replaceChildren();
 				document.head.querySelectorAll("style[data-test]").forEach((style) => {

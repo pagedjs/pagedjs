@@ -61,7 +61,7 @@ test("page children are forwarded to the default margin boxes and retain documen
 		}
 		document.body.append(host);
 		await host.updateComplete;
-		const margins = host.marginsArea;
+		const margins = host;
 		const assignments = Object.values(margins.marginBoxes).map((box) => {
 			const [node] = box.slottedElements;
 			return { name: box.id, text: node.textContent, font: getComputedStyle(node).fontSize,
@@ -69,7 +69,7 @@ test("page children are forwarded to the default margin boxes and retain documen
 				hasSize: node.getBoundingClientRect().width > 0 };
 		});
 		host.querySelector("[slot='top-center']").remove();
-		return { assignments, inShadow: margins.getRootNode() === host.shadowRoot,
+		return { assignments, inShadow: margins.marginBoxes.bottomCenter.getRootNode() === host.shadowRoot,
 			cleared: margins.marginBoxes.topCenter.slottedElements.length };
 	});
 	expect(result.assignments).toHaveLength(16);

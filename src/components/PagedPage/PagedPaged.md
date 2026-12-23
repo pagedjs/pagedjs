@@ -51,7 +51,7 @@ CSS can target the page by name:
 
 ### Custom margins
 
-Override the default `<paged-margins>` by providing your own:
+Replace the page's own margin boxes by providing a `<paged-margins>`:
 
 ```html
 <paged-page>
@@ -77,14 +77,12 @@ With custom margins, slot the content on the `<paged-margins>` instead.
 ### Update completion
 
 `await page.updateComplete` waits for the page's own Lit update, then the active
-`<paged-margins>` component. The margins component waits for its internal
-margin-box updates concurrently.
+`<paged-margins>` component.
 
 The wait is asynchronous and leaves the main thread available. Resolution covers
 these component updates; it does not guarantee that the browser has painted them.
 The resolved boolean is the page's original Lit completion result: `true` if its
-own update scheduled no further update. Margin and margin-box results are not
-combined.
+own update scheduled no further update. The margins result is not combined.
 
 ### Page marks (crop & cross)
 
@@ -141,6 +139,7 @@ Below is an SVG illustrating how `<paged-page>` constructs its layout:
 | bleed | bleed | string | `"0mm"` | Bleed around the page. |
 | margin | margin | string | `""` | Shorthand margin value (`"20mm 10mm"` etc). |
 | marks | marks | string \| null | `null` | `"crop"` and/or `"cross"`; reflected. |
+| marginBoxNames | margin-boxes | string \| null | `null` | When set, only the listed margin boxes of the page's own render; reflected. |
 
 - - -
 
@@ -167,7 +166,7 @@ Below is an SVG illustrating how `<paged-page>` constructs its layout:
 | --- | --- |
 | page-area | The main printable content region inside margins. |
 
-_Additional parts come from the forwarded `<paged-margins>` element._
+_The page renders its own margin boxes, so the `<paged-margins>` parts and slots below apply to `<paged-page>` directly; `marginBoxes` returns them, in the record shape `<paged-margins>.marginBoxes` has, or those of a slotted `<paged-margins>`, which `marginsArea` returns (null otherwise)._
 
 - - -
 

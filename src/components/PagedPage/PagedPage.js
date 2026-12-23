@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing, unsafeCSS } from "lit";
 import { cross } from "../utils/assets.js";
 import { expandBleed } from "../../print-stylesheet/utils/bleed.js";
-import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
+import { PagedMargins } from "../PagedMargins/PagedMargins.js";
 
 /**
  * `<paged-page>` — A printable, CSS-controlled page component with support for
@@ -17,10 +17,10 @@ import { MARGIN_BOXES } from "../PagedMargins/PagedMargins.js";
  * @element paged-page
  *
  * @slot - Main content of the page, placed inside the page-area grid region.
- * @slot margins - Slot to insert custom margins; replaces the default
- *   paged-margins component.
- * @slot top-center - Content for the top-center box of the default
- *   paged-margins. Likewise for each name in `MARGIN_BOXES`.
+ * @slot margins - Slot to insert a custom paged-margins; replaces the
+ *   page's own margin boxes.
+ * @slot top-center - Content for the page's own top-center box. Likewise
+ *   for each name in `MARGIN_BOXES`.
  *
  * @csspart page-area - The main printable content area.
  *
@@ -65,6 +65,10 @@ export class PagedPage extends LitElement {
 	 *  The `marks` value, `none` or any of `crop` and `cross`. Reflected, and the
 	 *  only switch for the mark elements: `[marks~="crop" i]` selects pages
 	 *  with crop marks.
+	 *
+	 * @property {string|null} marginBoxNames
+	 *  The `margin-boxes` attribute: when present, only the listed margin
+	 *  boxes of the page's own render.
 	 */
 	static properties = {
 		name: { type: String, reflect: true },
@@ -74,6 +78,7 @@ export class PagedPage extends LitElement {
 		bleed: { type: String },
 		margin: { type: String },
 		marks: { type: String, reflect: true },
+		marginBoxNames: { type: String, reflect: true, attribute: "margin-boxes" },
 		recto: { type: Boolean, reflect: true },
 		verso: { type: Boolean, reflect: true },
 		blank: { type: Boolean, reflect: true },
@@ -295,10 +300,8 @@ export class PagedPage extends LitElement {
     }
 
     /*
-      Make slotted content of page-margins, and default content
-      render as a subgrid;
+      Make slotted content of page-margins render as a subgrid;
      */
-    .page-margins slot *,
     .page-margins ::slotted(*) {
       grid-template-columns: subgrid;
       grid-template-rows: subgrid;
@@ -306,6 +309,13 @@ export class PagedPage extends LitElement {
       grid-row: margin-top-start / margin-bottom-end;
       z-index: 1;
     }
+
+    /* css-page-3 §3.1: the page's own margin boxes paint above the page box. */
+    .page-margins slot[name="margins"] > * {
+      z-index: 1;
+    }
+
+    ${PagedMargins.boxStyles}
   `;
 
 	#internals = null;
@@ -324,6 +334,7 @@ export class PagedPage extends LitElement {
 		this.name = "";
 		this.bleed = "0mm";
 		this.marks = null;
+		this.marginBoxNames = null;
 		this.margin = "";
 		this.autoName = false;
 		this.inject = false;
@@ -438,9 +449,8 @@ export class PagedPage extends LitElement {
 	}
 
 	/**
-	 * The `<paged-margins>` in effect: the one slotted into `margins`, or the
-	 * default the slot falls back to. Flattened assignment covers both, so a
-	 * caller never has to know which one a page ended up with.
+	 * The `<paged-margins>` slotted into `margins`, or null when the page
+	 * renders its own margin boxes.
 	 *
 	 * @returns {Element|null}
 	 */
@@ -448,6 +458,18 @@ export class PagedPage extends LitElement {
 		const slot = this.renderRoot?.querySelector("slot[name='margins']");
 		const assigned = slot?.assignedElements({ flatten: true }) ?? [];
 		return assigned.find((node) => node.localName === "paged-margins") ?? null;
+	}
+
+	/**
+	 * References to the page-margin boxes in effect: those of the slotted
+	 * `<paged-margins>`, or the page's own.
+	 *
+	 * @returns {null|import("../PagedMargins/PagedMargins.js").PagedMarginsMarginBoxes}
+	 */
+	get marginBoxes() {
+		const margins = this.marginsArea;
+		if (margins) return margins.marginBoxes;
+		return PagedMargins.findMarginBoxes(this.renderRoot);
 	}
 
 	/**
@@ -612,18 +634,7 @@ export class PagedPage extends LitElement {
 				<div class="page-marks">${this.#renderMarks()}</div>
 				<div class="page-margins">
 					<slot name="margins">
-						<paged-margins
-							exportparts="margin-box, top, right, bottom, left,
-              margin-box-group, margin-box-group-top, margin-box-group-right,
-              margin-box-group-bottom, margin-box-group-left,
-              top-left-corner, top-left, top-center, top-right, top-right-corner,
-              left-top, left-middle, left-bottom,
-              right-top, right-middle, right-bottom,
-              bottom-left-corner, bottom-left, bottom-center, bottom-right,
-              bottom-right-corner"
-						>
-							${MARGIN_BOXES.map((box) => html`<slot name=${box} slot=${box}></slot>`)}
-						</paged-margins>
+						${PagedMargins.renderBoxes(this.marginBoxNames)}
 					</slot>
 				</div>
 				<div class="page-box">

@@ -28,7 +28,7 @@ for (const supplied of [false, true]) {
 
 			const pagedPage = previewer.pages[0];
 			await pagedPage.updateComplete;
-			const margins = pagedPage.marginsArea;
+			const margins = pagedPage.marginsArea ?? pagedPage;
 			await margins.updateComplete;
 			const box = margins.shadowRoot.querySelector("#top-center");
 			const boxStyle = getComputedStyle(box);
@@ -74,7 +74,7 @@ test("running headers retain publication styles in direct margin slots before pr
 		const preview = new window.Paged.PagedPreview();
 		let readyInHook = false;
 		preview.hooks.afterPreview.register(() => {
-			readyInHook = preview.pages[0].marginsArea.marginBoxes.topCenter.slottedElements.length === 1;
+			readyInHook = preview.pages[0].marginBoxes.topCenter.slottedElements.length === 1;
 		});
 		await preview.preview(
 			"<header class='header'><strong>Running title</strong></header><p>Body</p>",
@@ -85,7 +85,7 @@ test("running headers retain publication styles in direct margin slots before pr
 				p { margin: 0; }
 			` }], document.body,
 		);
-		const margins = preview.pages[0].marginsArea;
+		const margins = preview.pages[0];
 		const [header] = margins.marginBoxes.topCenter.slottedElements;
 		const result = {
 			text: header.textContent,

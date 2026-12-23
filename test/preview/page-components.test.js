@@ -158,7 +158,7 @@ test.describe("page component plumbing", () => {
 			return {
 				document: getComputedStyle(previewer.document).getPropertyValue("--paged-page-count"),
 				page: getComputedStyle(first).getPropertyValue("--paged-page-count"),
-				margin: getComputedStyle(first.marginsArea.shadowRoot.querySelector("#top-center")).getPropertyValue("--paged-page-count"),
+				margin: getComputedStyle(first.shadowRoot.querySelector("#top-center")).getPropertyValue("--paged-page-count"),
 			};
 		});
 		expect(counts).toEqual({ document: "2", page: "0", margin: "0" });

@@ -30,7 +30,7 @@ test.describe("PagedDocument", () => {
 				const page = pagedDocument.addPage();
 				document.body.appendChild(pagedDocument);
 				await pagedDocument.updateComplete;
-				value = page.marginsArea.marginBoxes.topCenter?.id;
+				value = page.marginBoxes.topCenter?.id;
 			} finally {
 				document.body.replaceChildren();
 			}

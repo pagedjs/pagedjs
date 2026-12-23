@@ -16,21 +16,21 @@ used with a paged-page component. But can also be used by itself:
 
 ### Update completion
 
-`await margins.updateComplete` waits for the margins component's own Lit update,
-then waits concurrently for the internal `<paged-margin-box>` components. Await
-this promise before reading `marginBoxes` or a box's slot assignments.
+`await margins.updateComplete` waits for the margins component's Lit update,
+which renders the boxes and their slots. Await this promise before reading
+`marginBoxes` or a box's slot assignments. The boxes render nothing of their
+own, so there is nothing further to wait for.
 
 The wait is asynchronous and leaves the main thread available. Resolution covers
-these component updates; it does not guarantee that the browser has painted them.
-The resolved boolean is the margins component's original Lit completion result:
-`true` if its own update scheduled no further update. Margin-box results are not
-combined.
+the component update; it does not guarantee that the browser has painted it.
+The resolved boolean is the margins component's Lit completion result: `true` if
+its update scheduled no further update.
 
 ### Assigning content
 
 The paged-margins component renders a series of page-margin boxes. Content can be assigned through CSS, as defined in the standard, or the DOM, beyond the standard.
 
-A box renders its `::before` above its slotted content, and each follows the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets; with both present they meet only when aligned to the top, so set `content: none` on a box filled from the DOM.
+A box on an edge takes the size its content needs along that edge, as css-page-3 §5.3 describes: a centre box stays centred, and boxes beside it share what is left. A box renders its `::before` above its slotted content, and each follows the box's `--paged-margin-vertical-position`, which `vertical-align: top | middle | bottom` in an `@page` margin rule sets; with both present they meet only when aligned to the top, so set `content: none` on a box filled from the DOM.
 
 #### CSS
 
@@ -240,6 +240,7 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 | Property | Attribute | Type | Default | Description |
 | -------- | --------- | ---- | ------- | ----------- |
 | marginBoxes | | { str: MarginBox \| null} \| null | | Returns a dictionary with the MarginBoxes or null. Keys are the names of the page-margin boxes. |
+| marginBoxNames | margin-boxes | string \| null | `null` | Space-separated box names. When set, only the listed boxes render, and a group only when it holds a listed box; `marginBoxes` is null for the rest. Absent, all 16 render. Reflected. |
 
 
 #### Slots
@@ -308,29 +309,17 @@ Note: the parts are not meant to be used to set the margin sizes (or the block s
 
 ### PagedMarginBox `<paged-margin-box>`
 
-Component used within the PagedMargins Shadow DOM. It exposed two properties giving access to *slotted* content.
+Component used within the PagedMargins Shadow DOM. It has no shadow root of its own: the named slot that `<paged-margins>` places in each box is the box's child, and two properties give access to the content assigned to it.
 
 #### properties
 
 | Property | Attribute | Type | Default | Description |
 | -------- | --------- | ---- | ------- | ----------- |
-| slottedNodes | | Node[] \| null | | Returns an array with the nodes assigned to the slot of the page-margin box. |
-| slottedElements | | Element[] \| null | | Returns an array with the elements assigned to the slot of the page-margin box. |
-
-
-#### Slots
-| Slot | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| _(default)_ | Element | - | Content to insert in the marginbox |
+| slottedNodes | | Node[] | | Returns an array with the box's element and text children, each child slot replaced by the nodes assigned to it (or its fallback content). A box without a child slot returns its own children. |
+| slottedElements | | Element[] | | Returns the elements among `slottedNodes`. |
 
 ---
 
 ### PagedMarginContent `<paged-margin-content>`
 
-Component used to assign text content to a PagedMarginBox.
-
-#### Slots
-
-| Slot | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| _(default)_ | Element | - | Content |
+Component used to assign text content to a PagedMarginBox. It has no shadow root; its children render as its own children.

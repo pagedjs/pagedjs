@@ -277,6 +277,34 @@ test.describe("PagedPage", () => {
 		expect(values).toEqual([0, 0]);
 	});
 
+	test("exposes the composed footnote area separately from the content area", async ({ page }) => {
+		const values = await page.evaluate(async () => {
+			await import("/src/components/PagedPage/PagedPage.js");
+			await import("/src/components/PagedMargins/PagedMargins.js");
+			const { settle } = await import("/test/fixtures/paged-page.js");
+			const values = [];
+			try {
+				const page = document.createElement("paged-page");
+				const content = document.createElement("article");
+				const footnotes = document.createElement("div");
+				footnotes.setAttribute("data-footnote-area", "");
+				content.appendChild(footnotes);
+				page.appendChild(content);
+				document.body.appendChild(page);
+				await settle(page);
+				values.push(page.contentArea === content);
+				values.push(page.footnotesArea === footnotes);
+			} finally {
+				document.body.replaceChildren();
+				document.head.querySelectorAll("style[data-test]").forEach((style) => {
+					style.remove();
+				});
+			}
+			return values;
+		});
+		expect(values).toEqual([true, true]);
+	});
+
 	test("injects only its page-specific sheet when self-configuration is enabled", async ({ page }) => {
 		const values = await page.evaluate(async () => {
 			await import("/src/components/PagedPage/PagedPage.js");

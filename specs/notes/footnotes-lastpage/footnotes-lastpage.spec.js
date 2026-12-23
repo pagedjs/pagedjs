@@ -40,6 +40,10 @@ test.describe("footnotes lastpage", () => {
 		await page?.close();
 	});
 
+	test("should render 6 pages", async () => {
+		await expect(page.locator("paged-page")).toHaveCount(6);
+	});
+
 	test("preserves all eight source calls in order and drains the final bodies", () => {
 		expect(result.source).toHaveLength(8);
 		expect(result.calls.map((call) => call.occurrence)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);

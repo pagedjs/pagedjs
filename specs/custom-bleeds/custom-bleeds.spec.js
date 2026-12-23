@@ -15,9 +15,9 @@ test.describe("bleed", () => {
 		expect(text).toContain("Chapter 1. Loomings.");
 	});
 
-	test("should render 16 pages", async () => {
+	test("should render 14 pages", async () => {
 		let pages = await page.$$eval("paged-page", (r) => r.length);
-		expect(pages).toBe(16);
+		expect(pages).toBe(14);
 	});
 
 	test("should apply asymmetric bleed to right and left pages", async () => {

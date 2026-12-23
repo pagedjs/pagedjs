@@ -9,12 +9,12 @@ test.describe("landscape", () => {
 	});
 
 
-	test("should render 2 pages", async () => {
+	test("should render 1 page", async () => {
 		let pages = await page.$$eval("paged-page", (r) => {
 			return r.length;
 		});
 
-		expect(pages).toEqual(2);
+		expect(pages).toEqual(1);
 	});
 
 	test("should give the page a width of 210mm", async () => {

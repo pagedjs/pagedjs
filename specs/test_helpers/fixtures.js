@@ -2,7 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import "./pdf-snapshot.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { ORIGIN, PDF_SETTINGS } from "./constants.js";
-import { isExpectedFailure } from "./expected-failures.js";
+import { expectedFailureReason } from "./expected-failures.js";
 
 export { expect };
 export { renderedText } from "./rendered-text.js";
@@ -100,9 +100,8 @@ export const test = base.extend({
 	// Playwright fixture callbacks require an object pattern even without dependencies.
 	// eslint-disable-next-line no-empty-pattern
 	prepareTest: [async ({}, use, testInfo) => {
-		if (isExpectedFailure(testInfo.file, testInfo.title)) {
-			testInfo.fail(true, "known failure, see expected-failures.js");
-		}
+		const reason = expectedFailureReason(testInfo.file, testInfo.title);
+		if (reason) testInfo.fail(true, reason);
 		await use();
 	}, { auto: true }],
 	loadPage: [async ({ browser }, use) => {

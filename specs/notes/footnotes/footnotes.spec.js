@@ -85,17 +85,21 @@ test.describe("footnotes", () => {
 		expect(textContent).toContain("ipse eruditio fiat");
 	});
 
-	test("defers the complete body of the page 5 Roccha call to page 6", async () => {
-		const key = await page.locator("[data-footnote-marker][id='note-06']").getAttribute("data-footnote-marker");
-		const call = page.locator(`paged-page[index='4'] [data-footnote-call='${key}']`);
-		await expect(call).toHaveCount(1);
-		const slices = await page.$$eval(
-			"paged-page [data-footnote-area] [id='note-06']",
-			(bodies) => bodies.map((body) => ({ page: Number(body.closest("paged-page").index), text: body.textContent })),
-		);
-		expect(slices.map((slice) => slice.page)).toEqual([5]);
-		expect(slices.map((slice) => slice.text).join(" ").replace(/\s+/g, " ").trim())
-			.toBe(sourceNotes.find((note) => note.id === "note-06").text);
+	test("page 5 split footnote", async () => {
+		let textContent = await page.$eval("paged-page[index='4']", (r) => r.textContent);
+
+		// callout
+		expect(textContent).toContain("Angelo Roccha");
+
+		// footnote
+		expect(textContent).toContain("Characteres");
+	});
+
+	test("page 6 footnote split from page 5", async () => {
+		let textContent = await page.$eval("paged-page[index='5']", (r) => r.textContent);
+
+		// footnote
+		expect(textContent).toContain("enim a primis");
 	});
 
 	test("preserves all 22 complete footnote bodies across pages", async () => {

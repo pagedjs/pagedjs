@@ -45,7 +45,7 @@ test("maps default-sized components one-to-one onto Letter PDF pages", async ({ 
 			{ width: 612, height: 792 },
 		]);
 	} finally {
-		await pdf.destroy();
+		await pdf.loadingTask.destroy();
 		await page.evaluate(() => {
 			window.pageSizingPreviewer.destroy();
 			delete window.pageSizingPreviewer;
@@ -91,7 +91,7 @@ for (const [name, css, expected] of [
 			expect(viewport.width).toBeCloseTo(expected.width, 0);
 			expect(viewport.height).toBeCloseTo(expected.height, 0);
 		} finally {
-			await pdf.destroy();
+			await pdf.loadingTask.destroy();
 			await page.evaluate(() => {
 				window.pageSizingPreviewer.destroy();
 				delete window.pageSizingPreviewer;

@@ -119,7 +119,7 @@ test.describe("breaks", () => {
 				expect(text, `PDF page ${index + 1}`).toBe(component.text);
 			}
 		} finally {
-			await pdf.destroy();
+			await pdf.loadingTask.destroy();
 		}
 	});
 

@@ -55,5 +55,5 @@ test("prints every page of a publication that clips its root to the viewport", a
 	const data = new Uint8Array(await page.pdf(PDF_SETTINGS));
 	const pdf = await getDocument({ data }).promise;
 	expect({ pages, sheets: pdf.numPages }).toEqual({ pages: 3, sheets: 3 });
-	await pdf.destroy();
+	await pdf.loadingTask.destroy();
 });

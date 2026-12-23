@@ -85,7 +85,7 @@ test.describe("bleed", () => {
 				expect(size.height).toBe(666);
 			}
 		} finally {
-			await pdf.destroy();
+			await pdf.loadingTask.destroy();
 		}
 	});
 

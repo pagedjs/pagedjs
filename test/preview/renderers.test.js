@@ -169,7 +169,7 @@ async function printedPages(page) {
 		}
 		return pages;
 	} finally {
-		await pdf.destroy();
+		await pdf.loadingTask.destroy();
 	}
 }
 

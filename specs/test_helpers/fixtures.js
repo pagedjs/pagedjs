@@ -92,7 +92,7 @@ export async function printedFooters(page) {
 		}
 		return footers;
 	} finally {
-		await pdf.destroy();
+		await pdf.loadingTask.destroy();
 	}
 }
 

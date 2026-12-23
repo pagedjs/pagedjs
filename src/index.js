@@ -3,7 +3,9 @@ import { PageLayout } from "./layout/PageLayout.js";
 import { PagedPreview } from "./preview/PagedPreview.js";
 import * as components from "./components.js";
 
-export { Fragmenter, LayoutHandler } from "@pagedjs/fragmentainers";
+export { ConstraintSpace, Fragmenter, LayoutHandler, REMOVED } from "@pagedjs/fragmentainers";
+export { BlockBreakToken, Fragment } from "@pagedjs/fragmentainers/fragmentation.js";
+export { isPseudoElement, markPersistent, pseudoFor } from "@pagedjs/fragmentainers/handlers.js";
 // Every cataloged handler, so a subclass pushed onto `Fragmenter.handlers` can
 // take a specific handler's slot rather than only appending to the catalog.
 export {

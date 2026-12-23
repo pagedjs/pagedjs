@@ -195,19 +195,10 @@ $ npm start
 ```
 
 ## Deployment
-Build the `dist` output
+Build the `dist` output: `dist/paged.js` (ES module) and `dist/paged.polyfill.js`
+(minified IIFE that runs on load).
 ```sh
 $ npm run build
-```
-
-Compile the `lib` output
-```sh
-$ npm run compile
-```
-
-Generate legacy builds with polyfills included
-```sh
-$ npm run legacy
 ```
 
 ## Testing
@@ -304,6 +295,6 @@ docker run -it --security-opt 'seccomp=seccomp.json' pagedmedia/pagedjs npm test
 ```
 
 
-## Licence
+## License
 
 MIT License (MIT), which you can read [here](LICENSE.md)

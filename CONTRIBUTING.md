@@ -10,12 +10,12 @@ Issues with a HTML file example and correct / incorrect output PDFs are much qui
 
 ## I fixed something!
 
-Open a merge request on github, and explain what you did.
+Open a pull request on github, and explain what you did.
 
 
 ## I need help!
 
 Open an issue on [github](https://github.com/pagedjs/pagedjs/issues) with any remarks, questions, issues you have
 
-Chat with us on [matrix](https://mattermost.coko.)
+Chat with us on [matrix](https://matrix.to/#/!yvXIwiIjybIgxBkMcv:matrix.org?via=matrix.org)
 

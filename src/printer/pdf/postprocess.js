@@ -10,10 +10,15 @@ import { correctTags, readAlternatives, readHeadingTags } from "./structure.js";
 
 const MAX_QUOTE = 80;
 
+// The library writes five decimals, but Chromium's fonts can be scaled by 1/2048, which has eleven.
+PdfNumber.prototype.toBytes = function (writer) {
+	writer.writeAscii(Number.isInteger(this.value) ? String(this.value) : this.value.toFixed(11).replace(/\.?0+$/, ""));
+};
+
 /**
  * Add the document's metadata, page geometry, bookmark titles, link descriptions
  * and artifacts to a PDF that Chromium wrote, correct its tags, and check its
- * accessibility. The changes follow Chromium's bytes as an incremental update.
+ * accessibility.
  *
  * @param {Uint8Array} bytes - PDF from Chromium.
  * @param {object} data
@@ -47,7 +52,7 @@ export async function postprocess(bytes, { metadata, headings, pages }, { pdfUA 
 	correctTags(pdf, metadata.lang);
 	setMetadata(pdf, metadata, { pdfUA: pdfUA && !failures.size, warn });
 
-	const saved = await pdf.save({ incremental: true, compressStreams: false });
+	const saved = await pdf.save({ compressStreams: false });
 	return Buffer.from(saved.buffer, saved.byteOffset, saved.byteLength);
 }
 

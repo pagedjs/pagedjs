@@ -32,29 +32,31 @@ const document = (body, { head = "<title>Book</title>", style = "" } = {}) => `<
 	</style><body>${body}</body></html>`;
 
 test("marks page furniture as artifacts without changing the tags or the rendering", async (t) => {
+	const readOriginal = chromiumPDF(t);
 	const { pdf, warnings } = await print(t, document(`
 		<h1>Heading</h1><p class="shade">Shaded <span aria-hidden="true">secret</span> text</p>
 		<p><img src="${PICTURE}" alt=""><img src="${PICTURE}" alt="A word"></p>
 		<ul aria-hidden="true"><li>hidden item</li></ul>
 		<ol style="opacity: 0.5"><li>One</li><li>Two</li></ol><p>${"Several pages of text. ".repeat(60)}</p>`,
 	{ style: ".shade { background: linear-gradient(red, white); border: 1px solid; }" }));
-	const before = await readStructure(chromiumPDF(pdf));
+	const original = await readOriginal();
+	const before = await readStructure(original);
 	const after = await readStructure(pdf);
 
 	assert.deepEqual(warnings, []);
 	assert.ok(after.pages.length > 2);
 	assert.deepEqual(after.outline, before.outline);
 	for (const [index, { view, tree, links, text }] of after.pages.entries()) {
-		const original = before.pages[index];
-		assert.deepEqual({ view, tree: withoutListBodies(tree), links }, { view: original.view, tree: original.tree, links: original.links });
-		assert.equal(text.map(({ str }) => str).join(""), original.text.map(({ str }) => str).join(""));
+		const { text: originalText, ...page } = before.pages[index];
+		assert.deepEqual({ view, tree: withoutListBodies(tree), links }, page);
+		assert.equal(text.map(({ str }) => str).join(""), originalText.map(({ str }) => str).join(""));
 		// No text is both tagged and an artifact, and none is neither.
 		for (const { str, id, artifact } of text) if (str.trim()) assert.notEqual(Boolean(id), artifact, str);
 		const furniture = text.filter(({ artifact }) => artifact).map(({ str }) => str).join("");
 		assert.ok(furniture.includes(`Page ${index + 1} of ${after.pages.length}`), furniture);
-		assert.equal(original.text.some(({ artifact }) => artifact), false);
+		assert.equal(originalText.some(({ artifact }) => artifact), false);
 	}
-	assert.deepEqual(await renderPDF(pdf), await renderPDF(chromiumPDF(pdf)));
+	assert.deepEqual(await renderPDF(pdf), await renderPDF(original));
 });
 
 test("warns about untagged text that is not page furniture", async (t) => {

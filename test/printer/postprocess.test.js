@@ -56,8 +56,9 @@ function comparable({ pages, ...document }) {
 }
 
 test("keeps the tags, reading order, links, bookmarks and pages that Chromium wrote", async (t) => {
+	const readOriginal = chromiumPDF(t);
 	const { pdf, pages, warnings } = await print(t, BOOK);
-	const before = await readStructure(chromiumPDF(pdf));
+	const before = await readStructure(await readOriginal());
 	const after = await readStructure(pdf);
 
 	assert.deepEqual(comparable(after), comparable(before));
@@ -80,6 +81,7 @@ test("keeps the tags, reading order, links, bookmarks and pages that Chromium wr
 });
 
 test("keeps the spaces of a heading in its bookmark where its lines break", async (t) => {
+	const readOriginal = chromiumPDF(t);
 	const { pdf } = await print(t, `<!doctype html><style>
 		@page { size: 300px 600px; margin: 30px; }
 		body { font: 16px/20px Arial, sans-serif; }
@@ -94,7 +96,7 @@ test("keeps the spaces of a heading in its bookmark where its lines break", asyn
 	<h1><img alt="Emblem" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9'/%3E%3C/svg%3E"> of the house of Orange</h1>`);
 	const titles = ({ outline }) => outline.flatMap((item) => [item.title, ...titles({ outline: item.items })]);
 
-	assert.ok(titles(await readStructure(chromiumPDF(pdf)))[0].includes("thatwraps"));
+	assert.ok(titles(await readStructure(await readOriginal()))[0].includes("thatwraps"));
 	assert.deepEqual(titles(await readStructure(pdf)), [
 		"A heading that wraps on to several lines",
 		"PART 1 GROSSE STRASSEN UND LANGE WEGE IN DER STADT",
@@ -104,8 +106,9 @@ test("keeps the spaces of a heading in its bookmark where its lines break", asyn
 });
 
 test("renders every page as Chromium wrote it", async (t) => {
+	const readOriginal = chromiumPDF(t);
 	const { pdf } = await print(t, BOOK);
-	assert.deepEqual(await renderPDF(pdf), await renderPDF(chromiumPDF(pdf)));
+	assert.deepEqual(await renderPDF(pdf), await renderPDF(await readOriginal()));
 });
 
 test("writes HTML metadata to the Info dictionary and XMP", async () => {

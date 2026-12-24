@@ -61,7 +61,7 @@ The input is a local HTML or XHTML file, or an `http:` or `https:` URL. Without 
 paged https://example.com/book.html > book.pdf
 ```
 
-The PDF is tagged for accessibility and has bookmarks for the document's headings. The command appends its own changes to the file that Chrome writes. Page sizes come from the document's `@page` rules.
+The PDF is tagged for accessibility and has bookmarks for the document's headings. Page sizes come from the document's `@page` rules.
 
 ## Options
 

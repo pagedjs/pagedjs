@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { PDF } from "@libpdf/core";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PagedPrinter } from "../../src/printer/PagedPrinter.js";
+import { Page } from "../../src/printer/page.js";
 
 /** @import { RequestListener } from "node:http" */
 /** @import { TestContext } from "node:test" */
@@ -134,14 +135,14 @@ export async function readPDF(bytes) {
 }
 
 /**
- * Recover the PDF that Chromium wrote from the file that was saved over it.
+ * Keep the PDF that Chromium writes during a test.
  *
- * @param {Buffer} bytes - Incrementally saved PDF.
- * @returns {Buffer}
+ * @param {TestContext} t
+ * @returns {function(): Promise<Buffer>} Reads the first PDF, once it is printed.
  */
-export function chromiumPDF(bytes) {
-	const marker = "%%EOF\n";
-	return bytes.subarray(0, bytes.indexOf(marker) + marker.length);
+export function chromiumPDF(t) {
+	const { mock } = t.mock.method(Page.prototype, "pdf");
+	return () => mock.calls[0].result;
 }
 
 /**
@@ -178,8 +179,8 @@ export async function readStructure(bytes) {
 			view: page.view,
 			text,
 			tree: joinText(await page.getStructTree(), text),
-			links: await Promise.all(annotations.map(async ({ id, rect, url, dest }) => ({
-				id, rect, url, dest: dest && await target(dest),
+			links: await Promise.all(annotations.map(async ({ rect, url, dest }) => ({
+				rect, url, dest: dest && await target(dest),
 			}))),
 		});
 	}
@@ -211,7 +212,8 @@ function taggedText(items) {
 function joinText(node, text) {
 	if (!node) return null;
 	if (node.type === "content") return text.filter(({ id }) => id === node.id).map(({ str }) => str).join("");
-	if (!node.children) return node;
+	// An annotation's number changes when a PDF is saved again.
+	if (!node.children) return { type: node.type };
 	return { ...node, children: node.children.map((child) => joinText(child, text)) };
 }
 

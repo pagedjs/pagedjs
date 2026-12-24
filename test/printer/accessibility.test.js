@@ -156,6 +156,19 @@ test("describes split links and links that share a destination", async (t) => {
 	assert.equal(second.dest, "end");
 });
 
+test("keeps the links of repeated table headers and reports them once", async (t) => {
+	const { pdf, warnings } = await print(t, document(`<table>
+		<thead><tr><th><a href="https://example.com/">Source</a></th></tr></thead>
+		<tbody>${"<tr><td>Row</td></tr>".repeat(24)}</tbody></table>`), { pdfUA: true });
+	const { pages } = await readPDF(pdf);
+	assert.ok(pages.length > 2);
+	for (const { links } of pages) assert.deepEqual(links.map(({ url }) => url), ["https://example.com/"]);
+	assert.equal(warnings.length, 2);
+	assert.match(warnings[0], /links in repeated headers.*"Source" on page 2, and \d+ more times?$/);
+	assert.match(warnings[1], /PDF\/UA identifier/);
+	assert.doesNotMatch((await readObjects(pdf)).xmp, /<pdfuaid:/);
+});
+
 test("declares PDF/UA conformance only on request", async (t) => {
 	const directory = await workspace(t, { "book.html": document("<h1>One</h1>") });
 	const args = ["book.html", "-o", "book.pdf"];

@@ -15,21 +15,26 @@ const TOLERANCE = 1;
  * @param {PDFPage} page
  * @param {Array<{href: string, text: string, rects: Rect[]}>} links - The
  *   page's links in the page's coordinates.
- * @returns {string[]} Target of each annotation that matches no link.
+ * @returns {{unmatched: string[], untagged: string[]}} Target of each annotation
+ *   that matches no link, and description of each one whose content has no tag.
  */
 export function describeLinks(pdf, page, links) {
 	const resolve = (ref) => pdf.getObject(ref);
 	const unmatched = [];
+	const untagged = [];
 	for (const item of page.dict.getArray("Annots", resolve) ?? []) {
 		const annotation = item instanceof PdfDict ? item : resolve(item);
 		if (annotation.getName("Subtype", resolve)?.value !== "Link") continue;
-		if (annotation.getString("Contents", resolve)?.asString()) continue;
-		const target = readTarget(annotation, resolve);
-		const link = findLink(readRect(annotation, resolve), target, links);
-		if (link) annotation.set("Contents", PdfString.fromString(link.text));
-		else unmatched.push(target ?? "an unknown target");
+		const target = readTarget(annotation, resolve) ?? "an unknown target";
+		let description = annotation.getString("Contents", resolve)?.asString();
+		if (!description) {
+			description = findLink(readRect(annotation, resolve), target, links)?.text;
+			if (description) annotation.set("Contents", PdfString.fromString(description));
+			else unmatched.push(target);
+		}
+		if (!annotation.has("StructParent")) untagged.push(description ?? target);
 	}
-	return unmatched;
+	return { unmatched, untagged };
 }
 
 // Position identifies a link, because several links can share a target. The
@@ -41,7 +46,7 @@ function findLink(edges, target, links) {
 		.map((link) => ({
 			link,
 			distance: Math.min(...link.rects.map((rect) => distance(edges, rect))),
-			sameTarget: target !== null && targets(link.href).includes(target),
+			sameTarget: targets(link.href).includes(target),
 		}))
 		.sort((a, b) => b.sameTarget - a.sameTarget || a.distance - b.distance);
 	const found = candidates.find(({ distance }) => distance < TOLERANCE) ??

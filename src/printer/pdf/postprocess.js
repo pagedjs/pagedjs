@@ -96,9 +96,7 @@ function checkHeadings(pdf, pdfPages, fail) {
 		}
 		previous = level;
 	}
-	for (const [skip, [place, ...others]] of skips) {
-		fail(`${skip} at ${place}${others.length ? `, and ${others.length} more ${others.length > 1 ? "times" : "time"}` : ""}`);
-	}
+	for (const [skip, places] of skips) fail(`${skip} at ${summarize(places)}`);
 }
 
 /**
@@ -110,15 +108,17 @@ function checkHeadings(pdf, pdfPages, fail) {
  */
 function finishPages(pdf, pdfPages, pages, fail) {
 	const alternatives = pages.some(({ graphics }) => graphics.length) ? readAlternatives(pdf) : new Map();
+	const untaggedLinks = [];
 	for (const [index, page] of pdfPages.entries()) {
 		const { media, trim, links, graphics, furniture } = pages[index];
 		const box = page.getMediaBox();
 		const place = (rect) => toPageSpace(rect, media, box);
 		setTrimBox(page, place(trim), box);
 
-		for (const target of describeLinks(pdf, page, links.map((link) => ({ ...link, rects: link.rects.map(place) })))) {
-			fail(`Page ${index + 1} has a link to ${target} without a description`);
-		}
+		const { unmatched, untagged: unreachable } = describeLinks(pdf, page,
+			links.map((link) => ({ ...link, rects: link.rects.map(place) })));
+		for (const target of unmatched) fail(`Page ${index + 1} has a link to ${target} without a description`);
+		untaggedLinks.push(...unreachable.map((text) => `${quote(text)} on page ${index + 1}`));
 
 		const lost = graphics.filter(({ text }) => !alternatives.get(page.ref.toString())?.has(text));
 		if (lost.length) {
@@ -135,6 +135,16 @@ function finishPages(pdf, pdfPages, pages, fail) {
 			fail(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${unread}`);
 		}
 	}
+	// ISO 14289-1 §7.18.5
+	if (untaggedLinks.length) {
+		fail("Assistive technology cannot find links in repeated headers or other content without tags, such as " +
+			summarize(untaggedLinks));
+	}
+}
+
+function summarize([place, ...others]) {
+	if (!others.length) return place;
+	return `${place}, and ${others.length} more ${others.length > 1 ? "times" : "time"}`;
 }
 
 function quote(text) {

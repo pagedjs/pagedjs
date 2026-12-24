@@ -120,7 +120,7 @@ test("warns about labelled graphics that Chromium leaves out of the tags", async
 	} });
 	assert.equal(warnings.length, 2);
 	assert.match(warnings[0], /Page 1 has labelled graphics.*: "Untagged title", "Untagged group", "Blank canvas"$/);
-	assert.match(warnings[1], /PDF\/UA identifier.*labelled graphics$/);
+	assert.match(warnings[1], /PDF\/UA identifier/);
 	assert.doesNotMatch((await readObjects(pdf)).xmp, /<pdfuaid:/);
 });
 
@@ -191,7 +191,7 @@ test("reports each accessibility problem once, with and without PDF/UA", async (
 	assert.equal(plain.warnings.length, expected.length, plain.warnings.join("\n"));
 	for (const [index, pattern] of expected.entries()) assert.match(plain.warnings[index], pattern);
 	assert.deepEqual(declared.warnings.slice(0, -1), plain.warnings);
-	assert.match(declared.warnings.at(-1), /^Left out the PDF\/UA identifier.*title, language, image.*heading/);
+	assert.match(declared.warnings.at(-1), /^Left out the PDF\/UA identifier/);
 	assert.doesNotMatch((await readObjects(declared.pdf)).xmp, /<pdfuaid:/);
 	assert.equal((await readPDF(plain.pdf)).info.Language, null);
 });

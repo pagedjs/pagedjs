@@ -35,22 +35,23 @@ export async function postprocess(bytes, { metadata, headings, pages }, { pdfUA 
 	const pdf = await PDF.load(bytes);
 	const pdfPages = pdf.getPages();
 	restoreTitles(pdf, headings);
-	const failures = checkDocument(metadata, pages, warn);
-	for (const failure of checkHeadings(pdf, pdfPages, warn)) failures.add(failure);
-
+	let failed = false;
+	const fail = (message) => {
+		failed = true;
+		warn(message);
+	};
+	checkDocument(metadata, pages, fail);
+	checkHeadings(pdf, pdfPages, fail);
 	if (pdfPages.length === pages.length) {
-		for (const failure of finishPages(pdf, pdfPages, pages, warn)) failures.add(failure);
+		finishPages(pdf, pdfPages, pages, fail);
 	} else {
-		warn(`Left out the trim boxes, link descriptions and artifacts because Chromium printed ${pdfPages.length} ` +
+		fail(`Left out the trim boxes, link descriptions and artifacts because Chromium printed ${pdfPages.length} ` +
 			`pages for ${pages.length} sheets`);
-		failures.add("page count");
 	}
 
-	if (pdfUA && failures.size) {
-		warn(`Left out the PDF/UA identifier because of the problems above with the ${[...failures].join(", ")}`);
-	}
+	if (pdfUA && failed) warn("Left out the PDF/UA identifier because of the problems above");
 	correctTags(pdf, metadata.lang);
-	setMetadata(pdf, metadata, { pdfUA: pdfUA && !failures.size, warn });
+	setMetadata(pdf, metadata, { pdfUA: pdfUA && !failed, warn });
 
 	const saved = await pdf.save({ compressStreams: false });
 	return Buffer.from(saved.buffer, saved.byteOffset, saved.byteLength);
@@ -59,27 +60,18 @@ export async function postprocess(bytes, { metadata, headings, pages }, { pdfUA 
 /**
  * @param {Object<string, string>} metadata
  * @param {PageData[]} pages
- * @param {function(string): void} warn
- * @returns {Set<string>} Parts of the document that do not conform to PDF/UA-1.
+ * @param {function(string): void} fail - Receives each problem that does not conform to PDF/UA-1.
+ * @returns {void}
  */
-function checkDocument(metadata, pages, warn) {
-	const failures = new Set();
-	if (!metadata.title) {
-		warn("The document has no title");
-		failures.add("title");
-	}
-	if (!metadata.lang) {
-		warn("The document has no language. Set lang on its html element");
-		failures.add("language");
-	}
+function checkDocument(metadata, pages, fail) {
+	if (!metadata.title) fail("The document has no title");
+	if (!metadata.lang) fail("The document has no language. Set lang on its html element");
 
 	// ISO 14289-1 §7.3
 	for (const [index, { images }] of pages.entries()) {
 		if (!images.length) continue;
-		warn(`Page ${index + 1} has images without an alt attribute: ${images.map(quote).join(", ")}`);
-		failures.add("image descriptions");
+		fail(`Page ${index + 1} has images without an alt attribute: ${images.map(quote).join(", ")}`);
 	}
-	return failures;
 }
 
 /**
@@ -87,11 +79,10 @@ function checkDocument(metadata, pages, warn) {
  *
  * @param {PDF} pdf - Document with its titles restored.
  * @param {PDFPage[]} pdfPages
- * @param {function(string): void} warn
- * @returns {Set<string>} Parts of the document that do not conform to PDF/UA-1.
+ * @param {function(string): void} fail - Receives each problem that does not conform to PDF/UA-1.
+ * @returns {void}
  */
-function checkHeadings(pdf, pdfPages, warn) {
-	const failures = new Set();
+function checkHeadings(pdf, pdfPages, fail) {
 	const bookmarks = readBookmarks(pdf);
 	const skips = new Map();
 	let previous = 0;
@@ -106,21 +97,18 @@ function checkHeadings(pdf, pdfPages, warn) {
 		previous = level;
 	}
 	for (const [skip, [place, ...others]] of skips) {
-		warn(`${skip} at ${place}${others.length ? `, and ${others.length} more ${others.length > 1 ? "times" : "time"}` : ""}`);
-		failures.add("heading levels");
+		fail(`${skip} at ${place}${others.length ? `, and ${others.length} more ${others.length > 1 ? "times" : "time"}` : ""}`);
 	}
-	return failures;
 }
 
 /**
  * @param {PDF} pdf
  * @param {PDFPage[]} pdfPages
  * @param {PageData[]} pages
- * @param {function(string): void} warn
- * @returns {Set<string>} Parts of the pages that do not conform to PDF/UA-1.
+ * @param {function(string): void} fail - Receives each problem that does not conform to PDF/UA-1.
+ * @returns {void}
  */
-function finishPages(pdf, pdfPages, pages, warn) {
-	const failures = new Set();
+function finishPages(pdf, pdfPages, pages, fail) {
 	const alternatives = pages.some(({ graphics }) => graphics.length) ? readAlternatives(pdf) : new Map();
 	for (const [index, page] of pdfPages.entries()) {
 		const { media, trim, links, graphics, furniture } = pages[index];
@@ -129,29 +117,24 @@ function finishPages(pdf, pdfPages, pages, warn) {
 		setTrimBox(page, place(trim), box);
 
 		for (const target of describeLinks(pdf, page, links.map((link) => ({ ...link, rects: link.rects.map(place) })))) {
-			warn(`Page ${index + 1} has a link to ${target} without a description`);
-			failures.add("link descriptions");
+			fail(`Page ${index + 1} has a link to ${target} without a description`);
 		}
 
 		const lost = graphics.filter(({ text }) => !alternatives.get(page.ref.toString())?.has(text));
 		if (lost.length) {
-			warn(`Page ${index + 1} has labelled graphics that assistive technology cannot find: ` +
+			fail(`Page ${index + 1} has labelled graphics that assistive technology cannot find: ` +
 				`${lost.map(({ text }) => quote(text)).join(", ")}`);
-			failures.add("labelled graphics");
 		}
 
 		const { untagged, unread } = markArtifacts(pdf, page, furniture.map(place),
 			lost.flatMap(({ rects }) => rects.map(place)));
 		if (untagged.length) {
-			warn(`Page ${index + 1} has untagged text that assistive technology cannot read, in ${untagged.map(quote).join(", ")}`);
-			failures.add("untagged text");
+			fail(`Page ${index + 1} has untagged text that assistive technology cannot read, in ${untagged.map(quote).join(", ")}`);
 		}
 		if (unread) {
-			warn(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${unread}`);
-			failures.add("unmarked artifacts");
+			fail(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${unread}`);
 		}
 	}
-	return failures;
 }
 
 function quote(text) {

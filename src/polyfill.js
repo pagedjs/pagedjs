@@ -2,17 +2,21 @@ import * as Paged from "./index.js";
 
 window.Paged = Paged;
 
-/** @type {Promise<"interactive"|"complete">} */
+/**
+ * Resolves on `DOMContentLoaded`, so that module scripts and the document's
+ * `DOMContentLoaded` listeners can register handlers before the render.
+ *
+ * @type {Promise<void>}
+ */
 const ready = new Promise((resolve) => {
-	if (document.readyState !== "loading") {
-		resolve(document.readyState);
+	if (document.readyState === "complete") {
+		resolve();
 		return;
 	}
-
-	document.addEventListener("readystatechange", function onReadyStateChange() {
-		document.removeEventListener("readystatechange", onReadyStateChange);
-		resolve(document.readyState);
-	});
+	// The event reaches the window after all of the document's listeners.
+	window.addEventListener("DOMContentLoaded", resolve, { once: true });
+	// `DOMContentLoaded` may have fired already when the script was injected.
+	window.addEventListener("load", resolve, { once: true });
 });
 
 /**

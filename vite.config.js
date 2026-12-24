@@ -34,6 +34,20 @@ function transformerNoticesPlugin() {
 	};
 }
 
+/** Leave out the packages that @libpdf/core uses only to sign and encrypt. Saving still needs `randomBytes`. */
+function unsignedPlugin() {
+	return {
+		name: "unsigned",
+		enforce: "pre",
+		resolveId: (id) => /^(pkijs|asn1js|@noble\/ciphers\/.*)$/.test(id) ? "\0unsigned" : null,
+		load: (id) => id === "\0unsigned" ? {
+			code: "export { randomBytes } from \"node:crypto\"; export default { CryptoEngine: class {} };",
+			// Any other name that is imported is undefined.
+			syntheticNamedExports: true,
+		} : null,
+	};
+}
+
 /** Collect the license of every package in a bundle. */
 function licensesPlugin(fileName) {
 	return {
@@ -101,7 +115,7 @@ export default defineConfig(({ mode }) => {
 				},
 			},
 			ssr: { noExternal: true },
-			plugins: [bannerPlugin(), licensesPlugin(`THIRD-PARTY-NOTICES.${mode}.txt`)],
+			plugins: [unsignedPlugin(), bannerPlugin(), licensesPlugin(`THIRD-PARTY-NOTICES.${mode}.txt`)],
 		};
 	}
 

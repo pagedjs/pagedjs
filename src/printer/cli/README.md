@@ -47,7 +47,7 @@ paged book.html --chrome stable -o book.pdf
 paged book.html --chrome /usr/bin/google-chrome -o book.pdf
 ```
 
-The `PAGED_CHROME` environment variable takes the same values. Use a recent Chrome: `paged` is tested only with the version that it downloads, and line and page breaks can differ in others.
+For the command, the `PAGED_CHROME` environment variable takes the same values. Use a recent Chrome: `paged` is tested only with the version that it downloads, and line and page breaks can differ in others.
 
 ## Generating a PDF
 
@@ -62,6 +62,8 @@ paged https://example.com/book.html > book.pdf
 ```
 
 The PDF is tagged for accessibility and has bookmarks for the document's headings. Page sizes come from the document's `@page` rules.
+
+Only print local files that you trust, because they can read other local files. On Linux, Chrome runs without its sandbox.
 
 ## Options
 
@@ -103,7 +105,7 @@ Each PDF page is the size of the whole sheet, including any `bleed` from the `@p
 
 ### Accessibility
 
-Every PDF is tagged. Chrome tags the headings, paragraphs, lists, tables, images and links, and the command finishes the PDF:
+Chrome tags the headings, paragraphs, lists, tables, images and links, and the command finishes the PDF:
 
 - Backgrounds, borders, printer's marks, repeated table headers and everything in margin boxes, including `position: running()` elements, become artifacts, which assistive technology skips. So does content with `aria-hidden="true"` or an empty `alt`, the generated text of an `<hr>`, and an inline `<svg>` without a label. A heading in a margin box gets no bookmark.
 - Each link gets a description with its whole text, even where it wraps or continues on the next page. The text includes the `alt` of its images, and an `aria-labelledby` or `aria-label` replaces it.
@@ -125,7 +127,7 @@ Current limits:
 
 - Links in repeated table headers and margin boxes stay clickable, but assistive technology cannot find them, so a document with them never gets the identifier.
 - Text without a tag that lies on top of hidden content, such as a watermark, is not reported.
-- Footnote numbers and the quotation marks of `<q>` have no tag, so a document with either fails the check for text without one.
+- The quotation marks of `<q>` and footnote numbers in an author's `@counter-style` have no tag, so a document with either fails the check for text without one.
 - Chrome decides most of the tags. It gives most ARIA roles, such as `doc-footnote`, no tag of their own.
 
 ### Custom handlers
@@ -160,7 +162,7 @@ The document can keep its Paged.js polyfill script for previews in a browser. Th
 
 `-o` now requires a filename.
 
-The command no longer restricts which files and addresses a document can load. Only print local files that you trust, because they can read other local files. On Linux, Chrome runs without its sandbox.
+The command no longer restricts which files and addresses a document can load.
 
 ## Node.js
 
@@ -171,6 +173,8 @@ const printer = new PagedPrinter({ styles: ["print.css"] });
 printer.on("warning", (message) => console.warn(message));
 const pdf = await printer.pdf("book.html");
 ```
+
+The options are `styles`, `additionalScripts`, `timeout`, `pdfUA` and `chrome`, with the same meaning as on the command line.
 
 `PagedPrinter` does not download the browser. It rejects with a `MissingBrowserError` until `paged install` has run.
 

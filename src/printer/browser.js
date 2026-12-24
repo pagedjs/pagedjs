@@ -8,7 +8,8 @@ const POINTS_PER_PIXEL = 72 / 96;
 const LINK_KEY = "data-paged-printer-link";
 // SVG links can use xlink:href.
 const LINKS = "a[*|href]";
-const HIDDEN = "[aria-hidden='true'], img[alt='']";
+// The generated text of an hr is an ornament.
+const HIDDEN = "[aria-hidden='true'], img[alt=''], hr";
 // Chromium leaves some graphics out of the tags even when the document labels them.
 const GRAPHICS = "canvas, svg, svg [role='img'], svg [role='image'], svg [role^='graphics-']";
 const HEADINGS = ":is(h1, h2, h3, h4, h5, h6):not([role]), [role='heading']";

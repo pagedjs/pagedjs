@@ -88,15 +88,15 @@ test("leaves running headings out of the tags and the bookmarks", async (t) => {
 	for (const { text } of pages) assert.equal(text.find(({ str }) => str === "Running").artifact, true);
 });
 
-test("marks counters, form fields and images in hidden content as artifacts", async (t) => {
-	const { pdf, warnings } = await print(t, document(`<p>Text</p>
+test("marks hidden counters, form fields and images and the ornament of an hr as artifacts", async (t) => {
+	const { pdf, warnings } = await print(t, document(`<p>Text</p><hr>
 		<div aria-hidden="true"><p class="count">Hidden</p><select><option>Selected</option></select>
 			<svg width="60" height="20"><image href="${PICTURE}" width="50" height="20"/></svg></div>`,
-	{ style: ".count::before { counter-increment: c; content: \"No. \" counter(c); }" }), { pdfUA: true });
+	{ style: ".count::before { counter-increment: c; content: \"No. \" counter(c); } hr { border: 0; } hr::before { content: \"* * *\"; }" }), { pdfUA: true });
 	assert.deepEqual(warnings, []);
 	const { pages: [{ text }] } = await readStructure(pdf);
 	const artifacts = text.filter(({ artifact }) => artifact).map(({ str }) => str).join(" ");
-	for (const expected of [/No\. 1/, /Hidden/, /Selected/, /drawn/]) assert.match(artifacts, expected);
+	for (const expected of [/No\. 1/, /Hidden/, /Selected/, /drawn/, /\* \* \*/]) assert.match(artifacts, expected);
 });
 
 test("warns about labelled graphics that Chromium leaves out of the tags", async (t) => {

@@ -1,3 +1,4 @@
+import { Fragmenter, HandlerList } from "@pagedjs/fragmentainers";
 import { PageLayout } from "../layout/PageLayout.js";
 import { PrintStyleSheet } from "../print-stylesheet/PrintStyleSheet.js";
 import Hook from "../utils/hook.js";
@@ -91,11 +92,15 @@ export class PagedPreview extends HTMLElement {
 	 *   `Fragmenter` this previewer creates (`devicePixelRatio`,
 	 *   `emulatePrintPixelRatio`, `styleSheet`, ...). `styles` and `resolver`
 	 *   are computed per render and cannot be overridden here.
+	 * @param {import("../print-stylesheet/PrintStyleSheet.js").HandlersOption} [options.handlers]
+	 *   Handlers for this previewer only, resolved against the registered ones
+	 *   at the start of each render. The same as `options.flow.handlers`; the
+	 *   flow bag wins.
 	 * @param {boolean} [options.emulatePrintPixelRatio] - Alias for
 	 *   `options.flow.emulatePrintPixelRatio`; the flow bag wins.
 	 * @param {Array<Object>} [options.rules] - Extra `CssTransformer` rules
 	 *   applied to every stylesheet this previewer builds, after the ones
-	 *   the handler catalog contributes.
+	 *   the handlers contribute.
 	 */
 	constructor(options = {}) {
 		super();
@@ -103,7 +108,7 @@ export class PagedPreview extends HTMLElement {
 			removeStyles: options.removeStyles ?? true,
 			rules: options.rules ?? [],
 		};
-		this.#flowOptions = { ...(options.flow ?? {}) };
+		this.#flowOptions = { handlers: options.handlers, ...(options.flow ?? {}) };
 		if (
 			options.emulatePrintPixelRatio !== undefined &&
 			this.#flowOptions.emulatePrintPixelRatio === undefined
@@ -342,13 +347,18 @@ export class PagedPreview extends HTMLElement {
 		signal.throwIfAborted();
 
 		const { removeStyles, rules } = this.#options;
+		// One list for the stylesheet and the flow: a handler registered between
+		// the two would run without its rules.
+		const resolved = HandlerList.resolve(Fragmenter.handlers, this.#flowOptions.handlers);
+		const handlers = () => resolved;
 		const styles = await (stylesheets
-			? PrintStyleSheet.fromEntries(stylesheets, { rules })
-			: PrintStyleSheet.fromDocument({ roots: [document, source], remove: removeStyles, rules }));
+			? PrintStyleSheet.fromEntries(stylesheets, { handlers, rules })
+			: PrintStyleSheet.fromDocument({ roots: [document, source], remove: removeStyles, handlers, rules }));
 		signal.throwIfAborted();
 
 		const layout = new PageLayout(source, {
 			...this.#flowOptions,
+			handlers,
 			styles,
 			onPageData: (pages) => {
 				this.#dispatch("atpages", { pages });

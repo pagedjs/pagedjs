@@ -1,4 +1,4 @@
-import { Fragmenter, PageResolver } from "@pagedjs/fragmentainers";
+import { Fragmenter, HandlerList, PageResolver } from "@pagedjs/fragmentainers";
 import { CssTransformer } from "@pagedjs/css-transformer";
 import { collectAllPageData, resolvePageContextData } from "./utils/pageData.js";
 import { buildPagedVariableDeclarations } from "./utils/buildPagedVariableRules.js";
@@ -12,6 +12,16 @@ const BODY_DEFAULTS = "@layer pagedjs-defaults { body { margin: 0; padding: 0; }
 // Carries each variable rule's page-data index from the AST into the built
 // sheet, where `#collectVariableStyles` reads and removes it.
 const PAGE_INDEX_MARKER = "--paged-page-index";
+
+/**
+ * Handler classes added to the registered ones, or a function that is given a
+ * copy of the registered list and returns the list to use. The `handlers`
+ * option of `Fragmenter` takes the same value; pass both the same one, so that
+ * a handler's rules and hooks run together.
+ *
+ * @typedef {Array<typeof import("@pagedjs/fragmentainers").LayoutHandler>
+ *   | ((list: HandlerList) => Iterable<typeof import("@pagedjs/fragmentainers").LayoutHandler>)} HandlersOption
+ */
 
 /**
  * A constructed stylesheet that rewrites authored print CSS for paged
@@ -32,15 +42,14 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 * @param {string} [baseURL] - What relative `url()` and `@import` resolve
 	 *   against; defaults to the document's base URI.
 	 * @param {Object} [options]
+	 * @param {HandlersOption} [options.handlers] - Handlers whose rules apply.
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the ones the handler catalog contributes.
+	 *   appended after the ones the handlers contribute.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
-	static async fromText(cssText, baseURL, { rules = [] } = {}) {
+	static async fromText(cssText, baseURL, options) {
 		const base = baseURL ?? document.baseURI;
-		return PrintStyleSheet.fromEntries([{ css: cssText, cssBaseURL: base }], {
-			rules,
-		});
+		return PrintStyleSheet.fromEntries([{ css: cssText, cssBaseURL: base }], options);
 	}
 
 	/**
@@ -52,14 +61,15 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 * @param {boolean} [options.remove=false] - Remove each collected element.
 	 * @param {typeof fetch} [options.fetchImpl=fetch] - Fetches linked sheets.
 	 * @param {number} [options.timeoutMs=10000] - Per-link fetch timeout.
+	 * @param {HandlersOption} [options.handlers] - Handlers whose rules apply.
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the ones the handler catalog contributes.
+	 *   appended after the ones the handlers contribute.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
 	static async fromDocument(options = {}) {
-		const { rules = [], ...loadOptions } = options;
+		const { handlers, rules, ...loadOptions } = options;
 		const entries = await loadStylesheets(loadOptions);
-		return PrintStyleSheet.fromEntries(entries, { rules });
+		return PrintStyleSheet.fromEntries(entries, { handlers, rules });
 	}
 
 	/**
@@ -71,13 +81,18 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 *   the document's base URI; a fetched href brings its own.
 	 *   Entries that fail to fetch are warned about and skipped.
 	 * @param {Object} [options]
+	 * @param {HandlersOption} [options.handlers] - Handlers whose rules apply.
 	 * @param {Array<Object>} [options.rules] - Extra transformer rules,
-	 *   appended after the ones the handler catalog contributes.
+	 *   appended after the ones the handlers contribute.
 	 * @returns {Promise<PrintStyleSheet>}
 	 */
-	static async fromEntries(entries, { rules = [] } = {}) {
+	static async fromEntries(entries, { handlers, rules = [] } = {}) {
 		const sheet = new PrintStyleSheet();
-		await sheet.#buildFromEntries(await resolveEntries(entries), rules);
+		const resolved = await resolveEntries(entries);
+		await sheet.#buildFromEntries(resolved, [
+			...collectRules(HandlerList.resolve(Fragmenter.handlers, handlers)),
+			...rules,
+		]);
 		return sheet;
 	}
 
@@ -197,10 +212,8 @@ export class PrintStyleSheet extends CSSStyleSheet {
 		frame?.remove();
 	}
 
-	async #buildFromEntries(entries, extraRules) {
-		const transformer = new CssTransformer({
-			rules: [...collectRules(Fragmenter.handlers), ...extraRules],
-		});
+	async #buildFromEntries(entries, rules) {
+		const transformer = new CssTransformer({ rules });
 		const combined = await transformer.prepare(entries);
 		this.#decidePageSizeQueries(transformer, combined);
 

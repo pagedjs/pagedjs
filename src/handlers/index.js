@@ -22,7 +22,18 @@ export const pagedHandlers = [
 	TargetCounters,
 ];
 
-for (const Handler of pagedHandlers) Fragmenter.handlers.register(Handler);
+/**
+ * Add handler classes to every render that starts afterwards, in the order
+ * given and after those already registered.
+ *
+ * @param {...typeof import("@pagedjs/fragmentainers").LayoutHandler} handlers
+ * @returns {void}
+ */
+export function registerHandlers(...handlers) {
+	for (const Handler of handlers) Fragmenter.handlers.register(Handler);
+}
+
+registerHandlers(...pagedHandlers);
 
 export {
 	Footnote,

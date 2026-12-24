@@ -98,13 +98,12 @@ features (`Footnote`, `PageCounter`, `NamedStrings`, `RunningElements`,
 `TargetText`, `TargetCounters` in [`src/handlers/`](src/handlers/)) on the same
 `LayoutHandler` interface.
 
-Register a subclass with `Fragmenter.handlers.register()` before `preview()`
-(or `Paged.Fragmenter.handlers.register()` inside `PagedConfig.before` with the
-polyfill). Handler hooks are synchronous; async work runs in
-`PagedConfig.before` or `preview.hooks`.
+Register handlers with `registerHandlers()` before `preview()`. With the
+polyfill, call `Paged.registerHandlers()` in a script after it. Handler hooks
+are synchronous; async work runs in `PagedConfig.before` or `preview.hooks`.
 
 ```js
-import { Fragmenter, LayoutHandler } from "pagedjs";
+import { LayoutHandler, registerHandlers } from "pagedjs";
 
 class MyHandler extends LayoutHandler {
 	// CSS transformer rules
@@ -131,17 +130,18 @@ class MyHandler extends LayoutHandler {
 	afterRender({ element, fragment }) {}
 	// After PagedPreview builds a <paged-page>
 	afterPage({ page, fragmentainer }) {}
+	// Once every page is finished
+	afterRendered({ pages, flow }) {}
 	// Undo prepareContent changes when restoring source
 	restoreContent({ content }) {}
 	// When the flow is destroyed
 	destroy() {}
 }
 
-Fragmenter.handlers.register(MyHandler);
+registerHandlers(MyHandler);
 ```
 
-Handlers run in registration order, and Paged.js collects only the `rules`
-declared directly on each class. See the
+Handlers run in registration order. See the
 [@pagedjs/fragmentainers handler guide](https://github.com/pagedjs/fragmentainers/blob/main/docs/handlers.md)
 for `FlowContext`, space reservations, layout passes, composition, and parallel
 flows.

@@ -4,6 +4,7 @@ import { collectAllPageData, resolvePageContextData } from "./utils/pageData.js"
 import { buildPagedVariableDeclarations } from "./utils/buildPagedVariableRules.js";
 import { buildPagedSelector } from "./utils/pagedSelector.js";
 import { collectRules } from "./utils/collectRules.js";
+import { registerProperties } from "./utils/registerProperties.js";
 import { testsPageSize } from "./utils/printMedia.js";
 import { pageSizeMediaRules } from "./rules/atMedia.js";
 import { fetchStylesheet, loadStylesheets } from "./utils/loadStylesheets.js";
@@ -89,10 +90,9 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	static async fromEntries(entries, { handlers, rules = [] } = {}) {
 		const sheet = new PrintStyleSheet();
 		const resolved = await resolveEntries(entries);
-		await sheet.#buildFromEntries(resolved, [
-			...collectRules(HandlerList.resolve(Fragmenter.handlers, handlers)),
-			...rules,
-		]);
+		const classes = HandlerList.resolve(Fragmenter.handlers, handlers);
+		registerProperties(classes);
+		await sheet.#buildFromEntries(resolved, [...collectRules(classes), ...rules]);
 		return sheet;
 	}
 

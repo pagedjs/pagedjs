@@ -147,6 +147,30 @@ Handlers run in registration order. See the
 for `FlowContext`, space reservations, layout passes, composition, and parallel
 flows.
 
+`static properties` registers custom properties with `CSS.registerProperty()`, under
+the names given. Browsers drop properties they don't know, so to support one, rename
+it to a custom property in `static rules`:
+
+```js
+class Tint extends LayoutHandler {
+	static properties = {
+		"--tint": { syntax: "<color>", inherits: false, initialValue: "transparent" },
+	};
+
+	static rules = [{
+		type: "declaration",
+		match: ({ property }) => property === "tint" || property === "-vendor-tint",
+		transform: () => ({ property: "--tint" }),
+	}];
+
+	afterMeasure({ root }) {
+		for (const element of root.querySelectorAll("p")) {
+			const tint = getComputedStyle(element).getPropertyValue("--tint");
+		}
+	}
+}
+```
+
 ## Development
 
 ```sh

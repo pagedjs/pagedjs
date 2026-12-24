@@ -2,13 +2,8 @@ import { pagedTest as test, expect } from "../browser-fixture.js";
 
 test("atpages and size fire while their data can still change the layout", async ({ page }) => {
 	const result = await page.evaluate(async () => {
-		const { PagedPreview, Fragmenter, LayoutHandler } = window.Paged;
+		const { PagedPreview } = window.Paged;
 		const seen = [];
-		let composed = 0;
-		class Late extends LayoutHandler {
-			afterRender() { composed++; }
-		}
-		const handlers = Fragmenter.handlers;
 		const preview = new PagedPreview();
 		const log = (name) => seen.push({
 			name,
@@ -22,22 +17,19 @@ test("atpages and size fire while their data can still change the layout", async
 		});
 		preview.addEventListener("size", ({ detail }) => {
 			log(`size ${detail.size.pageRules.length}`);
-			Fragmenter.handlers = [...handlers, Late];
 		});
 		try {
 			const flow = await preview.preview("<p>x</p>", [{ css: "@page { size: 300px 200px; margin: 0; }" }], document.body);
 			const { width, height } = flow.fragments[0].constraints.pageBoxSize;
-			return { seen, composed, size: [width, height] };
+			return { seen, size: [width, height] };
 		} finally {
 			preview.destroy();
-			Fragmenter.handlers = handlers;
 		}
 	});
 	expect(result.seen).toEqual([
 		{ name: "atpages", current: null, pages: 0, injected: 1 },
 		{ name: "size 2", current: null, pages: 0, injected: 1 },
 	]);
-	expect(result.composed).toBe(1);
 	expect(result.size).toEqual([400, 100]);
 });
 

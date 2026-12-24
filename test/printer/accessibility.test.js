@@ -217,7 +217,7 @@ test("corrects the tags and languages that Chromium writes", async (t) => {
 		<p><em>Emphasis</em> <strong>Strong</strong> <i lang="la">Latin</i><a role="doc-noteref" href="#note">1</a></p>
 		<figure><img src="${PIXEL}" alt="A pixel"><figcaption>Caption</figcaption></figure>
 		<aside id="note">Note</aside>
-		<ol><li>See <a href="#note">the note</a></li></ol></body></html>`);
+		<ol><li style="background: #eee">See <a href="#note">the note</a></li></ol></body></html>`);
 	assert.deepEqual(warnings, []);
 	assert.equal((await readPDF(pdf)).info.Language, "fr");
 
@@ -225,12 +225,12 @@ test("corrects the tags and languages that Chromium writes", async (t) => {
 	const [root] = tree.children;
 	const [paragraph, figure, aside, list] = root.children;
 	assert.equal(root.lang, "fr");
-	const roles = ({ children }) => children.map(({ role }) => role).filter((role) => role !== "NonStruct");
+	const roles = ({ children }) => children.map(({ role }) => role).filter((role) => role && role !== "NonStruct");
 	assert.deepEqual(roles(paragraph), ["Span", "Span", "Link"]);
 	assert.equal(paragraph.children.find(({ lang }) => lang === "la").children[0].children[0].trim(), "Latin");
 	assert.equal(figure.role, "Div");
 	assert.deepEqual(roles(figure), ["Figure", "Caption"]);
 	assert.equal(aside.role, "Sect");
 	assert.deepEqual(roles(list.children[0]), ["Lbl", "LBody"]);
-	assert.deepEqual(roles(list.children[0].children[1]), ["Link"]);
+	assert.deepEqual(roles(list.children[0].children.at(-1)), ["Link"]);
 });

@@ -47,7 +47,9 @@ function addListBody(pdf, item) {
 	const kids = item.getArray("K", resolve) ?? [item.get("K")];
 	const [labels, content] = [[], []];
 	for (const kid of kids) {
-		(resolve(kid).getName("S", resolve)?.value === "Lbl" ? labels : content).push(kid);
+		// A number stands for the item's own background and border, which stay in the item.
+		const type = resolve(kid)?.getName("S", resolve)?.value;
+		(type && type !== "Lbl" ? content : labels).push(kid);
 	}
 	if (!content.length) return;
 	const parent = resolve(content[0]).get("P");

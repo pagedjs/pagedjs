@@ -149,7 +149,7 @@ export function chromiumPDF(t) {
  * Read what assistive technology and navigation take from a PDF.
  *
  * @param {Buffer} bytes
- * @returns {Promise<{pages: Array<{view: number[], tree: object, text: object[], links: object[]}>, outline: object[], markInfo: Map<string, boolean>}>}
+ * @returns {Promise<{pages: Array<{view: number[], tree: object, text: object[], links: object[]}>, outline: object[]}>}
  *   `tree` holds the page's tags in reading order with the text of each, and
  *   `text` holds the page's strings in painting order, with a null `id` for each
  *   string outside the tags.
@@ -185,9 +185,8 @@ export async function readStructure(bytes) {
 		});
 	}
 	const outline = await outlineTargets(await pdf.getOutline());
-	const markInfo = await pdf.getMarkInfo();
 	await task.destroy();
-	return { pages, outline, markInfo };
+	return { pages, outline };
 }
 
 function taggedText(items) {
@@ -218,35 +217,25 @@ function joinText(node, text) {
 }
 
 /**
- * Render every page.
+ * Render every page at two pixels per point.
  *
  * @param {Buffer} bytes
  * @returns {Promise<string[]>} A hash of each page's pixels.
  */
 export async function renderPDF(bytes) {
-	const hashes = [];
-	for await (const { data } of renderPages(bytes)) {
-		hashes.push(createHash("sha256").update(data).digest("hex"));
-	}
-	return hashes;
-}
-
-/**
- * @param {Buffer} bytes
- * @param {number} [scale] - Pixels per point.
- * @returns {AsyncGenerator<{width: number, height: number, data: Uint8ClampedArray}>} RGBA pixels of each page.
- */
-export async function* renderPages(bytes, scale = 2) {
 	const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
 	const pdf = await task.promise;
+	const hashes = [];
 	for (let number = 1; number <= pdf.numPages; number++) {
 		const page = await pdf.getPage(number);
-		const viewport = page.getViewport({ scale });
+		const viewport = page.getViewport({ scale: 2 });
 		const { canvas, context } = pdf.canvasFactory.create(viewport.width, viewport.height);
 		await page.render({ canvas, canvasContext: context, viewport }).promise;
-		yield context.getImageData(0, 0, canvas.width, canvas.height);
+		const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+		hashes.push(createHash("sha256").update(data).digest("hex"));
 	}
 	await task.destroy();
+	return hashes;
 }
 
 /**

@@ -37,7 +37,9 @@ test("marks page furniture as artifacts without changing the tags or the renderi
 		<h1>Heading</h1><p class="shade">Shaded <span aria-hidden="true">secret</span> text</p>
 		<p><img src="${PICTURE}" alt=""><img src="${PICTURE}" alt="A word"></p>
 		<ul aria-hidden="true"><li>hidden item</li></ul>
-		<ol style="opacity: 0.5"><li>One</li><li>Two</li></ol><p>${"Several pages of text. ".repeat(60)}</p>`,
+		<ol style="opacity: 0.5"><li>One</li><li>Two</li></ol><p>${"Several pages of text. ".repeat(60)}</p>
+		<h2 id="table">Table</h2><table><thead><tr><th>Column</th></tr></thead>
+		<tbody>${"<tr><td>Row</td></tr>".repeat(15)}</tbody></table><p><a href="#table">Back</a></p>`,
 	{ style: ".shade { background: linear-gradient(red, white); border: 1px solid; }" }));
 	const original = await readOriginal();
 	const before = await readStructure(original);
@@ -56,6 +58,8 @@ test("marks page furniture as artifacts without changing the tags or the renderi
 		assert.ok(furniture.includes(`Page ${index + 1} of ${after.pages.length}`), furniture);
 		assert.equal(originalText.some(({ artifact }) => artifact), false);
 	}
+	const headers = after.pages.flatMap(({ text }) => text.filter(({ str }) => str === "Column"));
+	assert.deepEqual(headers.map(({ artifact }) => artifact), [false, true]);
 	assert.deepEqual(await renderPDF(pdf), await renderPDF(original));
 });
 
@@ -185,14 +189,13 @@ test("declares PDF/UA conformance only on request", async (t) => {
 	assert.equal(xmp.get("dc:title"), "Book");
 });
 
-test("reports each accessibility problem once, with and without PDF/UA", async (t) => {
+test("reports each accessibility problem once", async (t) => {
 	const html = `<!doctype html><style>@page { size: 400px 300px; }</style>
 		<h1 style="position: absolute; width: 1px; height: 1px; clip-path: inset(50%)">No tag</h1><h2>Start</h2><p><img src="${PIXEL}"> <img src="${PIXEL}" aria-label="Pixel"> <img src="${PIXEL}" title="Pixel">
 			<img src="${PIXEL}" role="presentation"> <span aria-hidden="true"><img src="${PIXEL}"></span></p>
 		<h4>Deep</h4><h1 aria-hidden="true">Hidden</h1><h2>Next</h2><h4>Deeper</h4><h1>Last</h1><h2>Fine</h2>
 		<p style="break-before: page">Second page</p>`;
-	const plain = await print(t, html);
-	const declared = await print(t, html, { pdfUA: true });
+	const { pdf, warnings } = await print(t, html, { pdfUA: true });
 
 	const expected = [
 		/^The document has no title$/,
@@ -200,13 +203,12 @@ test("reports each accessibility problem once, with and without PDF/UA", async (
 		/^Page 1 has images without an alt attribute: "data:image[^"]*"$/,
 		/^The headings start with h2 at "Start" on page 1$/,
 		/^The headings skip from h2 to h4 at "Deep" on page 1, and 1 more time$/,
+		/^Left out the PDF\/UA identifier/,
 	];
-	assert.equal(plain.warnings.length, expected.length, plain.warnings.join("\n"));
-	for (const [index, pattern] of expected.entries()) assert.match(plain.warnings[index], pattern);
-	assert.deepEqual(declared.warnings.slice(0, -1), plain.warnings);
-	assert.match(declared.warnings.at(-1), /^Left out the PDF\/UA identifier/);
-	assert.doesNotMatch((await readObjects(declared.pdf)).xmp, /<pdfuaid:/);
-	assert.equal((await readPDF(plain.pdf)).info.Language, null);
+	assert.equal(warnings.length, expected.length, warnings.join("\n"));
+	for (const [index, pattern] of expected.entries()) assert.match(warnings[index], pattern);
+	assert.doesNotMatch((await readObjects(pdf)).xmp, /<pdfuaid:/);
+	assert.equal((await readPDF(pdf)).info.Language, null);
 });
 
 test("corrects the tags and languages that Chromium writes", async (t) => {

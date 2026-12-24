@@ -19,6 +19,6 @@ jobs:
 
       - run: docker run --rm pagedmedia/pagedjs npm test
 
-      - run: docker run --rm --ipc=host pagedmedia/pagedjs npm run test:printer
+      - run: docker run --rm pagedmedia/pagedjs npm run test:printer
 
       - run: docker run --rm pagedmedia/pagedjs npm run specs

@@ -55,21 +55,21 @@ export class PagedPrinter extends EventEmitter {
 	 */
 	async pdf(input) {
 		const url = await inputURL(input);
+		const args = [];
+		// Containers and some Linux distributions block the sandbox's user namespaces.
+		if (process.platform === "linux") args.push("--no-sandbox");
+		if (url.protocol === "file:") args.push("--allow-file-access-from-files");
+		const chrome = await Chrome.launch({ chrome: this.#chrome, args });
 		let timer;
 		const deadline = new Promise((_, reject) => {
 			if (!this.#timeout) return;
 			timer = setTimeout(() => reject(new Error(`Printing timed out after ${this.#timeout} ms`)), this.#timeout);
 		});
-		const args = [];
-		// Containers and some Linux distributions block the sandbox's user namespaces.
-		if (process.platform === "linux") args.push("--no-sandbox");
-		if (url.protocol === "file:") args.push("--allow-file-access-from-files");
-		const launch = Chrome.launch({ chrome: this.#chrome, args });
 		try {
-			return await Promise.race([launch.then((chrome) => Promise.race([this.#print(chrome, url), chrome.failed])), deadline]);
+			return await Promise.race([this.#print(chrome, url), chrome.failed, deadline]);
 		} finally {
 			clearTimeout(timer);
-			await launch.then((chrome) => chrome.close(), () => {});
+			await chrome.close();
 		}
 	}
 

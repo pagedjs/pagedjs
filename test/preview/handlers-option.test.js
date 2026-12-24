@@ -45,3 +45,21 @@ test("a handler registered during a render waits for the next one", async ({ pag
 	}, css);
 	expect(result).toEqual([false, true]);
 });
+
+test("afterRendered receives the finished pages of every render", async ({ page }) => {
+	const result = await page.evaluate(async (css) => {
+		const { PagedPreview, LayoutHandler } = window.Paged;
+		const calls = [];
+		class Done extends LayoutHandler {
+			afterRendered({ pages, flow }) {
+				calls.push([pages.length, pages[0].isConnected, flow === preview.currentFlow]);
+			}
+		}
+		const preview = new PagedPreview({ handlers: [Done] });
+		for (const method of ["preview", "render", "flow"]) {
+			await preview[method]("<p>x</p>", [{ css }]);
+		}
+		return calls;
+	}, css);
+	expect(result).toEqual(Array(3).fill([1, true, true]));
+});

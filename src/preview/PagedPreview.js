@@ -380,6 +380,7 @@ export class PagedPreview extends HTMLElement {
 		flow.performance = performance.now() - startTime;
 		flow.size = resolver;
 
+		for (const handler of flow.handlers) handler.afterRendered?.({ pages: this.pages, flow });
 		this.#dispatch("rendered", {
 			flow,
 		});

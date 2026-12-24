@@ -3,11 +3,10 @@ import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { Page } from "./page.js";
-// Built from puppeteer.js
 import {
 	Browser, ChromeReleaseChannel, computeExecutablePath, computeSystemExecutablePath, install, launch, uninstall,
-} from "../../dist/paged.chrome.js";
+} from "@puppeteer/browsers";
+import { Page } from "./page.js";
 
 // Chrome for Testing version. Line breaks and tags can change between versions,
 // so update it on its own: https://googlechromelabs.github.io/chrome-for-testing/

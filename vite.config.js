@@ -34,11 +34,6 @@ function transformerNoticesPlugin() {
 	};
 }
 
-// Packages published without a license file. The PDF.js file is the plain text of Apache-2.0.
-const LICENSES = {
-	"@puppeteer/browsers": "node_modules/pdfjs-dist/LICENSE",
-};
-
 /** Collect the license of every package in a bundle. */
 function licensesPlugin(fileName) {
 	return {
@@ -52,9 +47,8 @@ function licensesPlugin(fileName) {
 			const notices = [...roots].sort().map((root) => {
 				const { name, version } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 				const file = readdirSync(root).find((file) => /^licen[sc]e/i.test(file));
-				const path = file ? resolve(root, file) : LICENSES[name];
-				if (!path) throw new Error(`${name} has no license file`);
-				return `${name} ${version}\n\n${readFileSync(path, "utf8").trim()}\n`;
+				if (!file) throw new Error(`${name} has no license file`);
+				return `${name} ${version}\n\n${readFileSync(resolve(root, file), "utf8").trim()}\n`;
 			});
 			this.emitFile({ type: "asset", fileName, source: notices.join(`\n${"-".repeat(72)}\n\n`) });
 		},
@@ -71,8 +65,6 @@ const scripts = {
 // Node.js modules by build mode, with the parts of their libraries that src/printer uses
 const modules = {
 	pdf: { entry: "src/printer/pdf/postprocess.js", external: [/^@google-cloud\//] },
-	// The proxy-agent peer is optional. The downloader looks for it when it runs.
-	chrome: { entry: "src/printer/puppeteer.js", external: ["proxy-agent"] },
 };
 
 export default defineConfig(({ mode }) => {

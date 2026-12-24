@@ -22,24 +22,24 @@
   "dependencies": {
     "@pagedjs/css-transformer": "^0.1.2",
     "@pagedjs/fragmentainers": "^0.0.19",
-    "lit": "^3.3.2"
+    "@puppeteer/browsers": "^3.3.3",
+    "lit": "^3.3.2",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@libpdf/core": "0.5.4",
     "@playwright/test": "1.66.0",
-    "@puppeteer/browsers": "^3.3.3",
     "css-tree": "3.2.1",
     "eslint": "^10.0.0",
     "express": "^5.2.0",
     "globals": "^17.0.0",
     "pdfjs-dist": "^6.5.438",
     "serve": "^14.2.6",
-    "vite": "^6.4.0",
-    "yauzl": "^3.4.0"
+    "vite": "^6.4.0"
   },
   "scripts": {
-    "build": "vite build && vite build --mode polyfill && vite build --mode printer && vite build --mode pdf && vite build --mode chrome",
+    "build": "vite build && vite build --mode polyfill && vite build --mode printer && vite build --mode pdf",
     "start": "vite",
     "test": "playwright test --config test/playwright.config.js",
     "test:printer": "npm run build && node src/printer/cli/cli.js install && node --test \"test/printer/*.test.js\"",

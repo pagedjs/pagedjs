@@ -1,4 +1,4 @@
-import { LayoutHandler, hideRepeated } from "@pagedjs/fragmentainers/handlers.js";
+import { LayoutHandler } from "@pagedjs/fragmentainers/handlers.js";
 import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import { composedScope } from "./footnoteSelectors.js";
 import {
@@ -60,13 +60,6 @@ export class RunningElements extends LayoutHandler {
 	#cascade = null;
 	#requests = new Map();
 	#placements = new WeakMap();
-	/**
-	 * Where each source is shown, in page order. The first clone keeps its
-	 * ids, so links to it lead there.
-	 *
-	 * @type {Map<Element, { index: number, box: string }[]>}
-	 */
-	#showings = new Map();
 
 	/**
 	 * Keep what `element()` requests are resolved from.
@@ -120,10 +113,6 @@ export class RunningElements extends LayoutHandler {
 		if (!element) return;
 
 		const index = element.fragmentIndex ?? 0;
-		// Pages are composed again from the first changed one to the last.
-		for (const showings of this.#showings.values()) {
-			while (showings.at(-1)?.index >= index) showings.pop();
-		}
 		const entry = this.#entries[index] ?? new Map();
 		const exit = new Map(entry);
 		const found = this.#collect(element);
@@ -148,8 +137,7 @@ export class RunningElements extends LayoutHandler {
 
 	/**
 	 * Slot a clone of each requested running element into the page. The clone
-	 * is a child of the page, so document styles still apply to it. It is
-	 * hidden from assistive technology, as the margin box around it is.
+	 * is a child of the page, so document styles still apply to it.
 	 *
 	 * Called by `PagedPreview` for each page it builds.
 	 *
@@ -159,21 +147,11 @@ export class RunningElements extends LayoutHandler {
 	 * @returns {void}
 	 */
 	afterPage({ page, fragmentainer }) {
-		const index = fragmentainer.fragmentIndex ?? 0;
 		for (const [box, source] of this.#placements.get(fragmentainer) ?? []) {
 			const clone = source.cloneNode(true);
 			clone.slot = box;
-			hideRepeated(clone, this.#showingNumber(source, index, box));
 			page.append(clone);
 		}
-	}
-
-	#showingNumber(source, index, box) {
-		const showings = this.#showings.get(source) ?? [];
-		let position = showings.findLastIndex((showing) => showing.index === index && showing.box === box);
-		if (position < 0) position = showings.push({ index, box }) - 1;
-		this.#showings.set(source, showings);
-		return position + 1;
 	}
 
 	/**

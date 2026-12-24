@@ -81,7 +81,7 @@ test.describe("Paged.js handler lifecycle", () => {
 		});
 		expect(result.pages).toEqual([
 			{ calls: ["fn-0"], bodies: ["First body"], head: "head" },
-			{ calls: ["fn-1"], bodies: ["Second body"], head: "head~2" },
+			{ calls: ["fn-1"], bodies: ["Second body"], head: "head" },
 		]);
 		expect(result.values).toEqual(["1", "2"]);
 		expect(result.ran).toBe(false);
@@ -118,7 +118,7 @@ test.describe("Paged.js handler lifecycle", () => {
 		expect(result.instances).toBe(2);
 		expect(result.pages).toEqual([
 			{ calls: ["fn-0"], bodies: ["First body"], head: "head" },
-			{ calls: ["fn-1"], bodies: ["Second body"], head: "head~2" },
+			{ calls: ["fn-1"], bodies: ["Second body"], head: "head" },
 		]);
 		expect(result.same).toBe(true);
 		expect(result.identity).toBe(true);

@@ -157,46 +157,6 @@ test.describe("structure of the printed PDF", () => {
 		expect(area).toEqual({ fits: true });
 	});
 
-	test("a running element rebuilt with revised pages of a continued flow keeps its id", async ({ page }) => {
-		const ids = await page.evaluate(async () => {
-			const preview = new window.Paged.PagedPreview({ flow: { continuation: { fragmentainerIndex: 5, blockOffset: 0 } }, yieldInterval: 0 });
-			await preview.preview(
-				`<h2 id="head">H</h2><p><span>BB</span> <span>AAAAA</span><span class="note">Note.</span></p>${"<p>Line</p>".repeat(30)}`,
-				[{ css: `@page { size: 9ch 120px; margin: 0; counter-reset: footnote 9; @top-left { content: element(head); } }
-					body { font: 12px/20px monospace; } p { margin: 0; } h2 { position: running(head); } .note { float: footnote; }` }],
-				document.body,
-			);
-			return [...document.querySelectorAll("paged-page > h2")].map(({ id }) => id);
-		});
-		expect(ids.length).toBeGreaterThan(2);
-		expect(ids.filter((id) => id === "head")).toHaveLength(1);
-	});
-
-	test("rules for a running element's id style every clone", async ({ page }) => {
-		const colors = await page.evaluate(async () => {
-			const preview = new window.Paged.PagedPreview();
-			await preview.preview("<h2 id=\"head\">R <b>b</b></h2><p>One</p><p style=\"break-before: page\">Two</p>",
-				[{ css: "@page { @top-left { content: element(head); } } h2 { position: running(head); } #head b { color: red; }" }],
-				document.body);
-			return [...document.querySelectorAll("paged-page > h2 b")].map((el) => getComputedStyle(el).color);
-		});
-		expect(colors).toEqual(["rgb(255, 0, 0)", "rgb(255, 0, 0)"]);
-	});
-
-	test("a running element has its own id on each page, and its links work on screen", async ({ page }) => {
-		await structureOf(page, `<h2 id="head">Runner <a href="https://example.com/">link</a></h2>
-			<p>One</p><p style="break-before: page">Two</p>`, `
-			@page { @top-left { content: element(head); } }
-			h2 { position: running(head); font-size: 10px; margin: 0; }
-		`);
-		const result = await page.evaluate(() => {
-			const clones = [...document.querySelectorAll("paged-page > h2")];
-			const { x, y } = clones[0].querySelector("a").getBoundingClientRect();
-			return { ids: clones.map(({ id }) => id), hit: document.elementFromPoint(x + 2, y + 2).localName };
-		});
-		expect(result).toEqual({ ids: ["head", "head~2"], hit: "a" });
-	});
-
 	test("generated numbers and page references are tagged", async ({ page }) => {
 		const { tagged, untagged } = await structureOf(page, `
 			<p><a href="#two">See</a></p>

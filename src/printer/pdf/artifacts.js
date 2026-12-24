@@ -1,272 +1,123 @@
 import { deflateSync } from "node:zlib";
-import { PdfArray, PdfDict, PdfName, PdfRef, PdfStream } from "@libpdf/core";
-import { IDENTITY, multiply, scanContent } from "./content-scanner.js";
-import { parseContentStream } from "./content-stream.js";
-import { FontDecoder } from "./text-decoder.js";
+import { PdfName } from "@libpdf/core";
+import { multiply, readPieces } from "./content-stream.js";
 
 /** @import { PDF, PDFPage } from "@libpdf/core" */
 /** @import { Artifact, Rect } from "../browser.js" */
-/** @import { Piece, Text } from "./content-scanner.js" */
-
-/**
- * A page's content or a form, with the forms it draws in `form` on their pieces.
- *
- * @typedef {object} Content
- * @property {Part[]} parts
- * @property {Array<Piece|null>} pieces
- * @property {boolean} tagged - Whether it holds tagged content or artifacts.
- */
-
-/**
- * @typedef {object} Part
- * @property {PdfStream} stream
- * @property {number} offset - Offset of the stream in the joined content.
- * @property {number} length
- */
 
 /**
  * @typedef {object} ArtifactReport
- * @property {string[]} untagged - Untagged text that matches no known page furniture.
+ * @property {string[]} untagged - Untagged text that is not page furniture, each with the
+ *   text beside it in the same font.
  * @property {string[]} tagged - Margin box text that Chromium tagged as content.
- * @property {string[]} unread - Reasons that content was left as it was.
+ * @property {string|null} unread - Why the page was left as it was.
  */
 
 // Chromium rounds positions, in points.
 const TOLERANCE = 1;
 
-// Layout can add hyphens at line breaks. The others are invisible.
-const IGNORED = /[\s\u00AD\u200B-\u200F\u2010\u202A-\u202E\u2060-\u2069\uFEFF-]/g;
-
 /**
- * Marks content that Chromium left untagged as an artifact, so that assistive
- * technology skips it (ISO 32000-1 §14.8.2.2). Text qualifies only if it
- * matches page furniture that the browser described. Other untagged text could
- * be content, so it is reported and stays as it was. So do the graphics that the
- * document labels as content.
+ * Mark content that Chromium left untagged as an artifact, so that assistive
+ * technology skips it (ISO 32000-1 §14.8.2.2). Text qualifies only where the
+ * browser found page furniture. Other untagged text could be content, so it is
+ * reported and stays as it was. So do the graphics that the document labels as
+ * content.
+ *
+ * @param {PDF} pdf - Document to change.
+ * @param {PDFPage} page
+ * @param {Artifact[]} furniture - Page furniture in the page's coordinates.
+ * @param {Array<{rects: Rect[]}>} [graphics] - Graphics that must not become artifacts.
+ * @returns {ArtifactReport}
  */
-export class ArtifactMarker {
-	#resolve;
-	#fonts = new Map();
-	#insertions = new Map();
-	#visited = new Set();
-	#fixed = new Set();
+export function markArtifacts(pdf, page, furniture, graphics = []) {
+	const resolve = (ref) => pdf.getObject(ref);
+	const furnitureRects = furniture.flatMap(textRects);
+	const marginRects = furniture.filter(({ margin }) => margin).flatMap(textRects);
+	const graphicRects = graphics.flatMap(({ rects }) => rects);
+	const marked = new Map();
+	const untagged = new Set();
+	const tagged = new Set();
+	let spans = null;
 
-	/**
-	 * @param {PDF} pdf - Document to change.
-	 */
-	constructor(pdf) {
-		this.#resolve = (ref) => pdf.getObject(ref);
-	}
-
-	/**
-	 * Find a page's artifacts. `save()` writes them.
-	 *
-	 * @param {PDFPage} page
-	 * @param {Artifact[]} furniture - Known page furniture in the page's coordinates.
-	 * @param {Array<{rects: Rect[]}>} [graphics] - Graphics that must not become artifacts.
-	 * @returns {ArtifactReport}
-	 */
-	mark(page, furniture, graphics = []) {
-		const report = { untagged: [], tagged: [], unread: [] };
-		const contents = page.dict.get("Contents", this.#resolve);
-		const streams = contents instanceof PdfArray
-			? Array.from(contents, (item) => item instanceof PdfRef ? this.#resolve(item) : item)
-			: [contents];
-		const resources = page.dict.getDict("Resources", this.#resolve) ?? new PdfDict();
-		try {
-			const content = this.#read(streams.filter(Boolean), IDENTITY, resources, []);
-			this.#markContent(content, furniture, graphics, report);
-		} catch (error) {
-			if (!(error instanceof SyntaxError)) throw error;
-			report.unread.push(error.message);
-		}
-		return report;
-	}
-
-	/**
-	 * Write the artifacts into the document's content streams.
-	 *
-	 * @returns {void}
-	 */
-	save() {
-		for (const [stream, insertions] of this.#insertions) {
-			if (this.#fixed.has(stream)) continue;
-			const bytes = stream.getDecodedData();
-			const chunks = [];
-			let position = 0;
-			for (const { offset, text } of insertions) {
-				chunks.push(bytes.subarray(position, offset), Buffer.from(text));
-				position = offset;
-			}
-			chunks.push(bytes.subarray(position));
-			stream.setData(deflateSync(Buffer.concat(chunks)));
-			stream.set("Filter", PdfName.of("FlateDecode"));
-		}
-	}
-
-	#read(streams, matrix, resources, ancestors) {
-		const parts = [];
-		const chunks = [];
-		let offset = 0;
-		for (const stream of streams) {
-			if (!(stream instanceof PdfStream)) throw new SyntaxError("missing content stream");
-			const bytes = decodedData(stream);
-			parts.push({ stream, offset, length: bytes.length });
-			// ISO 32000-1 §7.8.2: a token cannot continue in the next stream.
-			chunks.push(bytes, Buffer.from("\n"));
-			offset += bytes.length + 1;
-		}
-		const pieces = scanContent(parseContentStream(Buffer.concat(chunks)), matrix, {
-			font: (name) => this.#font(resources, name),
-			properties: (name) => this.#properties(resources, name),
-		});
-		for (const piece of pieces) {
-			if (piece?.type === "form") piece.form = this.#readForm(piece, resources, ancestors);
-		}
-		return { parts, pieces, tagged: pieces.some((piece) => piece && (piece.tagged || piece.form?.tagged)) };
-	}
-
-	#readForm({ name, matrix }, resources, ancestors) {
-		const stream = resources.getDict("XObject", this.#resolve)?.get(name, this.#resolve);
-		if (!(stream instanceof PdfStream)) throw new SyntaxError(`missing resource ${name}`);
-		if (stream.getName("Subtype", this.#resolve)?.value !== "Form") return null;
-		if (ancestors.includes(stream)) throw new SyntaxError(`form ${name} draws itself`);
-		const own = stream.getArray("Matrix", this.#resolve);
-		return this.#read(
-			[stream],
-			own ? multiply(Array.from(own, (item) => item.value), matrix) : matrix,
-			stream.getDict("Resources", this.#resolve) ?? resources,
-			[...ancestors, stream],
-		);
-	}
-
-	#font(resources, name) {
-		const font = resources.getDict("Font", this.#resolve)?.getDict(name, this.#resolve);
-		if (!font) return null;
-		if (!this.#fonts.has(font)) this.#fonts.set(font, new FontDecoder(font, this.#resolve));
-		return this.#fonts.get(font);
-	}
-
-	#properties(resources, name) {
-		const properties = resources.getDict("Properties", this.#resolve)?.getDict(name, this.#resolve);
-		return {
-			mcid: properties?.has("MCID") ?? false,
-			actualText: properties?.getString("ActualText", this.#resolve)?.asString() ?? null,
-		};
-	}
-
-	#markContent({ parts, pieces }, furniture, graphics, report) {
-		this.#claim(parts, report);
+	function markStream(stream, resources, matrix) {
+		const content = Buffer.from(stream.getDecodedData()).toString("latin1");
+		let output = "";
+		let position = 0;
 		let range = null;
-		let unexplained = null;
 		const endRange = () => {
-			if (range) this.#enclose(parts, range);
+			if (!range) return;
+			const { start, end } = range;
+			output += `${content.slice(position, start)}/Artifact BMC\n${content.slice(start, end)}\nEMC`;
+			position = end;
 			range = null;
 		};
-		for (const piece of pieces) {
-			if (!piece || piece.tagged || piece.marked || piece.form?.tagged) endRange();
-			if (!piece) {
-				unexplained = null;
-				continue;
-			}
-			if (piece.content?.text && matches(piece.content, furniture.filter(({ margin }) => margin))) {
-				report.tagged.push(piece.content.text);
-			}
-			if (piece.form?.tagged) {
-				if (piece.marked) this.#fix(piece.form);
-				else this.#markContent(piece.form, furniture, graphics, report);
-				continue;
-			}
 
-			// Tagged content covers a form drawn in it, but not the other way around.
-			const text = piece.type === "form" && piece.tagged ? null : untaggedText(piece);
-			const painted = Boolean(text?.text.trim());
-			if (!painted && piece.origin && graphics.some(({ rects }) => rects.some((rect) => contains(rect, piece.origin)))) {
-				unexplained = null;
-				endRange();
-			} else if (!painted || (matches(text, furniture) && !piece.tagged && !piece.marked)) {
-				unexplained = null;
-				if (piece.tagged || piece.marked) continue;
-				range ??= { start: piece.start };
-				range.end = piece.end;
-			} else {
-				endRange();
-				unexplained = describe(unexplained, text, report.untagged);
+		for (const piece of readPieces(content, matrix)) {
+			const { type, start, end, origin } = piece;
+			const form = type === "object" && !piece.tagged ? readForm(resources, piece.name) : null;
+			if (type !== "boundary" && !piece.tagged && !form && isArtifact(piece)) {
+				range ??= { start };
+				range.end = end;
+				continue;
+			}
+			endRange();
+			if (form) {
+				const own = form.getArray("Matrix", resolve);
+				markStream(form, form.getDict("Resources", resolve), own
+					? multiply(Array.from(own, ({ value }) => value), piece.matrix)
+					: piece.matrix);
+			} else if (type === "text" && origin) {
+				if (!piece.tagged) untagged.add(textAt(origin).span);
+				else if (within(origin, marginRects)) tagged.add(textAt(origin).span);
 			}
 		}
 		endRange();
+		if (output) marked.set(stream, output + content.slice(position));
 	}
 
-	// A stream drawn twice has one set of marks for two places, so it keeps those it has.
-	#claim(parts, report) {
-		for (const { stream } of parts) {
-			if (this.#visited.has(stream)) {
-				this.#fixed.add(stream);
-				report.unread.push("content is drawn more than once");
-			}
-			this.#visited.add(stream);
+	function readForm(resources, name) {
+		const object = resources.getDict("XObject", resolve).get(name, resolve);
+		return object.getName("Subtype", resolve).value === "Form" ? object : null;
+	}
+
+	function isArtifact({ type, origin, shown }) {
+		if (type !== "text") return !within(origin, graphicRects);
+		if (!origin || within(origin, furnitureRects)) return true;
+		// Chromium leaves the space between two form fields untagged.
+		return /^<(..|....)>$/.test(shown) && !textAt(origin).character.trim();
+	}
+
+	function textAt([x, y]) {
+		spans ??= page.extractText().lines.flatMap((line) => line.spans);
+		for (const { chars, text } of spans) {
+			const found = chars.find(({ baseline, bbox }) =>
+				Math.abs(baseline - y) < TOLERANCE && Math.abs(bbox.x - x) < TOLERANCE);
+			if (found) return { character: found.char, span: text };
 		}
+		// The font has no Unicode values for the text.
+		return { character: "\uFFFD", span: "\uFFFD" };
 	}
 
-	#fix({ parts, pieces }) {
-		for (const { stream } of parts) this.#fixed.add(stream);
-		for (const piece of pieces) if (piece?.form) this.#fix(piece.form);
-	}
-
-	#enclose(parts, { start, end }) {
-		this.#insert(parts.findLast(({ offset }) => offset <= start), start, "/Artifact BMC\n");
-		this.#insert(parts.findLast(({ offset }) => offset < end), end, "\nEMC");
-	}
-
-	#insert({ stream, offset }, position, text) {
-		if (!this.#insertions.has(stream)) this.#insertions.set(stream, []);
-		this.#insertions.get(stream).push({ offset: position - offset, text });
-	}
-}
-
-function decodedData(stream) {
 	try {
-		return stream.getDecodedData();
+		markStream(page.dict.get("Contents", resolve), page.dict.getDict("Resources", resolve), [1, 0, 0, 1, 0, 0]);
 	} catch (error) {
-		throw new SyntaxError(error.message, { cause: error });
+		if (!(error instanceof SyntaxError)) throw error;
+		return { untagged: [], tagged: [], unread: error.message };
 	}
+	for (const [stream, content] of marked) {
+		stream.setData(deflateSync(Buffer.from(content, "latin1")));
+		stream.set("Filter", PdfName.of("FlateDecode"));
+	}
+	return { untagged: [...untagged], tagged: [...tagged], unread: null };
 }
 
-/**
- * @param {Piece} piece
- * @returns {Text} Untagged text of the piece and of any forms in it.
- */
-function untaggedText({ untagged, form }) {
-	const texts = form ? form.pieces.filter(Boolean).map(untaggedText) : [untagged].filter(Boolean);
-	return { text: texts.map(({ text }) => text).join(""), origins: texts.flatMap(({ origins }) => origins) };
+// Text that starts at the right edge of a rectangle is beside it.
+function textRects({ rects }) {
+	return rects.map((rect) => ({ ...rect, width: rect.width - 2 * TOLERANCE }));
 }
 
-/**
- * @param {Text} text
- * @param {Artifact[]} furniture
- * @returns {boolean} Whether the text lies in one artifact and, as far as the
- *   browser could read the artifact's text, belongs to it.
- */
-function matches({ text, origins }, furniture) {
-	const letters = normalize(text);
-	return furniture.some((artifact) =>
-		(!artifact.complete || normalize(artifact.text).includes(letters)) &&
-		origins.every((origin) => artifact.rects.some((rect) => contains(rect, origin))));
-}
-
-function contains({ x, y, width, height }, [left, bottom]) {
-	return left >= x - TOLERANCE && left <= x + width + TOLERANCE &&
-		bottom >= y - TOLERANCE && bottom <= y + height + TOLERANCE;
-}
-
-function normalize(text) {
-	return text.normalize("NFKC").toUpperCase().replace(IGNORED, "");
-}
-
-// Adjacent pieces on one line are reported as one text.
-function describe(previous, { text, origins }, untagged) {
-	const [[, baseline]] = origins;
-	if (previous !== null && Math.abs(previous - baseline) < TOLERANCE) untagged[untagged.length - 1] += text;
-	else untagged.push(text);
-	return baseline;
+function within([left, bottom], rects) {
+	return rects.some(({ x, y, width, height }) =>
+		left >= x - TOLERANCE && left <= x + width + TOLERANCE &&
+		bottom >= y - TOLERANCE && bottom <= y + height + TOLERANCE);
 }

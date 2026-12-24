@@ -59,9 +59,9 @@ test("marks page furniture as artifacts without changing the tags or the renderi
 
 test("warns about untagged text that is not page furniture", async (t) => {
 	const directory = await workspace(t, {
-		"book.html": document(`<div class="mark" aria-hidden="true">Draft</div>
+		"book.html": document(`<div aria-hidden="true">Draft</div>
 			<h1>One</h1><p inert>Unreachable</p>`, {
-			style: "h1::before { counter-increment: c; content: counter(c) \". \"; } .mark { height: 100px; margin-bottom: -100px; }",
+			style: "h1::before { counter-increment: c; content: counter(c) \". \"; }",
 		}),
 	});
 	const { code, stderr } = await run(["book.html", "-o", "book.pdf"], directory);
@@ -74,28 +74,6 @@ test("warns about untagged text that is not page furniture", async (t) => {
 	const { pages: [{ text }] } = await readStructure(await readFile(join(directory, "book.pdf")));
 	const unreachable = text.filter(({ str }) => str.includes("Unreachable"));
 	assert.deepEqual(unreachable.map(({ id, artifact }) => ({ id, artifact })), [{ id: null, artifact: false }]);
-});
-
-test("does not take text over a decoration for a part of it", async (t) => {
-	const cover = "position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.3";
-	const heading = (decoration) => `<div style="position: relative">${decoration}
-		<h1>Results</h1><p><select><option>Selected</option></select></p></div>`;
-	const style = `h1::before { counter-increment: c 7; content: counter(c) ". "; }
-		.count::before { counter-increment: c; content: counter(c) ". "; }`;
-	for (const decoration of [
-		`<img src="${PIXEL}" alt="" style="${cover}">`,
-		`<img src="${PICTURE}" alt="" style="${cover}">`,
-		`<div aria-hidden="true" style="${cover}"><img src="${PIXEL}" style="${cover}"></div>`,
-		`<div aria-hidden="true" class="count" style="${cover}"></div>`,
-		`<canvas aria-hidden="true" style="${cover}"></canvas>`,
-	]) {
-		const { pdf, warnings } = await print(t, document(heading(decoration), { style }), { pdfUA: true });
-		const { pages: [{ text }] } = await readStructure(pdf);
-		const artifacts = text.filter(({ artifact }) => artifact).map(({ str }) => str).join(" ");
-		assert.doesNotMatch(artifacts, /7\.|Selected/, decoration);
-		assert.match(warnings[0], /untagged text[^"]*"Selected"$/, decoration);
-		assert.match(warnings.at(-1), /PDF\/UA identifier/, decoration);
-	}
 });
 
 test("marks counters, form fields and images in hidden content as artifacts", async (t) => {

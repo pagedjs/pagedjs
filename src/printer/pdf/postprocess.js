@@ -1,5 +1,5 @@
 import { PDF, PdfArray, PdfNumber } from "@libpdf/core";
-import { ArtifactMarker } from "./artifacts.js";
+import { markArtifacts } from "./artifacts.js";
 import { restoreTitles } from "./bookmarks.js";
 import { describeLinks } from "./links.js";
 import { setMetadata } from "./metadata.js";
@@ -103,7 +103,6 @@ function checkDocument(metadata, pages, warn) {
  */
 function finishPages(pdf, pdfPages, pages, warn) {
 	const failures = new Set();
-	const marker = new ArtifactMarker(pdf);
 	const alternatives = pages.some(({ graphics }) => graphics.length) ? readAlternatives(pdf) : new Map();
 	for (const [index, page] of pdfPages.entries()) {
 		const { media, trim, links, graphics, artifacts } = pages[index];
@@ -123,13 +122,13 @@ function finishPages(pdf, pdfPages, pages, warn) {
 			failures.add("labelled graphics");
 		}
 
-		const { untagged, tagged, unread } = marker.mark(page, artifacts.map(place), lost.map(place));
+		const { untagged, tagged, unread } = markArtifacts(pdf, page, artifacts.map(place), lost.map(place));
 		if (untagged.length) {
-			warn(`Page ${index + 1} has untagged text that assistive technology cannot read: ${untagged.map(quote).join(", ")}`);
+			warn(`Page ${index + 1} has untagged text that assistive technology cannot read, in ${untagged.map(quote).join(", ")}`);
 			failures.add("untagged text");
 		}
-		for (const reason of unread) {
-			warn(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${reason}`);
+		if (unread) {
+			warn(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${unread}`);
 			failures.add("unmarked artifacts");
 		}
 		if (tagged.length && !failures.has("page headers and footers")) {
@@ -138,7 +137,6 @@ function finishPages(pdf, pdfPages, pages, warn) {
 			failures.add("page headers and footers");
 		}
 	}
-	marker.save();
 	return failures;
 }
 

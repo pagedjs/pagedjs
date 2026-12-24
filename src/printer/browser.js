@@ -9,16 +9,12 @@ const LINK_KEY = "data-paged-printer-link";
 // SVG links can use xlink:href.
 const LINKS = "a[*|href]";
 const HIDDEN = "[aria-hidden='true'], img[alt='']";
-const IMAGES = "img, svg image";
-// Elements that paint text which is not in the DOM.
-const OPAQUE = "input, textarea, select, object, embed, iframe, canvas, video";
 // Chromium leaves some graphics out of the tags even when the document labels them.
 const GRAPHICS = "canvas, svg, svg [role='img'], svg [role='image'], svg [role^='graphics-']";
 const HEADINGS = ":is(h1, h2, h3, h4, h5, h6):not([role]), [role='heading']";
 const UNLABELLED = "img:not([alt], [title], [role='none'], [role='presentation'])";
 // Chromium drops the language of these when they have no role.
 const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:not([role])";
-const CSS_STRINGS = /"((?:[^"\\]|\\.)*)"/g;
 
 /**
  * @typedef {object} Rect
@@ -30,9 +26,6 @@ const CSS_STRINGS = /"((?:[^"\\]|\\.)*)"/g;
 
 /**
  * @typedef {object} Artifact
- * @property {string} text - Text of the artifact as far as the document gives it.
- * @property {boolean} complete - Whether `text` holds everything that paints.
- *   Counters, list markers and the values of form fields are among what it can miss.
  * @property {boolean} margin - Whether it is a margin box.
  * @property {Rect[]} rects
  */
@@ -48,8 +41,8 @@ const CSS_STRINGS = /"((?:[^"\\]|\\.)*)"/g;
  *   inline SVG drawings that the document labels.
  * @property {string[]} images - Sources of the images that have no text alternative.
  * @property {Array<{level: number, text: string}>} headings
- * @property {Artifact[]} artifacts - Margin boxes with content and text that
- *   the document hides from assistive technology.
+ * @property {Artifact[]} artifacts - Margin boxes and the elements that the
+ *   document hides from assistive technology.
  */
 
 /**
@@ -76,9 +69,8 @@ export async function render() {
 
 	await loadImages();
 	await document.fonts.ready;
-	const imageTexts = await readImageTexts(preview.pages);
 	setRoles();
-	const pages = preview.pages.map((page) => readPage(page, linkTexts, imageTexts));
+	const pages = preview.pages.map((page) => readPage(page, linkTexts));
 	return { metadata, headings: readHeadings(), pages };
 }
 
@@ -135,53 +127,11 @@ async function loadImages() {
 }
 
 /**
- * Read the text that SVG images paint in margin boxes and hidden content.
- * Chromium prints it as text, unlike the text in other images. An image from
- * another origin cannot be read, so its text counts as unknown content.
- *
- * @param {HTMLElement[]} pages
- * @returns {Promise<Map<string, string>>} Text by image URL.
- */
-async function readImageTexts(pages) {
-	const { origin } = new URL(location.href);
-	const urls = new Set();
-	for (const page of pages) {
-		for (const image of page.querySelectorAll(IMAGES)) {
-			if (page.contentArea?.contains(image) && !image.closest(HIDDEN)) continue;
-			const url = imageURL(image);
-			if (url && (/^(data|blob):/.test(url) || new URL(url).origin === origin)) urls.add(url);
-		}
-	}
-	return new Map(await Promise.all(Array.from(urls, async (url) => [url, await readImageText(url)])));
-}
-
-async function readImageText(url) {
-	const source = await new Promise((resolve) => {
-		const request = new XMLHttpRequest();
-		request.open("GET", url);
-		// The response is null unless it is an HTML or XML document.
-		request.responseType = "document";
-		request.onload = () => resolve(request.response);
-		request.onerror = () => resolve(null);
-		request.send();
-	});
-	const root = source?.documentElement;
-	if (root?.localName !== "svg") return "";
-	return Array.from(root.querySelectorAll("text, foreignObject"), ({ textContent }) => textContent).join(" ");
-}
-
-function imageURL(image) {
-	if (image.localName === "image") return linkURL(image);
-	return image.naturalWidth ? image.currentSrc : null;
-}
-
-/**
  * @param {HTMLElement} page - A `<paged-page>`.
  * @param {Map<string, string>} linkTexts - Text from `markLinks()`.
- * @param {Map<string, string>} imageTexts - Text from `readImageTexts()`.
  * @returns {PageData}
  */
-function readPage(page, linkTexts, imageTexts) {
+function readPage(page, linkTexts) {
 	const sheet = page.renderRoot.querySelector(".sheet");
 	const media = sheet.getBoundingClientRect();
 
@@ -217,7 +167,7 @@ function readPage(page, linkTexts, imageTexts) {
 			level: Number(heading.getAttribute("aria-level") ?? heading.localName[1]) || 2,
 			text: collapse(contentText(heading)),
 		})),
-		artifacts: [...marginArtifacts(page, media, imageTexts), ...hiddenArtifacts(page, media, imageTexts)],
+		artifacts: readArtifacts(page, media),
 	};
 }
 
@@ -251,100 +201,14 @@ function graphicLabel(element) {
 	return labelText(element) || collapse(title?.textContent ?? "");
 }
 
-function* marginArtifacts(page, media, imageTexts) {
-	const boxes = page.marginBoxes ?? page.marginsArea?.marginBoxes ?? {};
-	for (const box of Object.values(boxes)) {
-		if (!box) continue;
-		const { content } = getComputedStyle(box, "::before");
-		const generated = isGenerated(content);
-		const slotted = box.slottedNodes.filter((node) =>
-			node.nodeType === Node.ELEMENT_NODE || node.textContent.trim());
-		if (!generated && !slotted.length) continue;
-		const text = [
-			...(generated ? cssStrings(content) : []),
-			...slotted.map((node) => paintedText(node, imageTexts)),
-		].join(" ");
-		const complete = (!generated || isOnlyStrings(content)) && !slotted.some((node) =>
-			node.nodeType === Node.ELEMENT_NODE && [node, ...node.querySelectorAll("*")].some(paintsUnknownText));
-		const rects = paintedRects([box], media);
-		if (rects.length) yield { text: collapse(text), complete, margin: true, rects };
-	}
-}
-
-function* hiddenArtifacts(page, media, imageTexts) {
-	const unknown = [];
-	for (const element of page.contentArea?.querySelectorAll(HIDDEN) ?? []) {
-		if (element.parentElement.closest(HIDDEN)) continue;
-		const elements = [element, ...element.querySelectorAll("*")];
-		const text = collapse(paintedText(element, imageTexts));
-		const rects = text ? paintedRects(elements, media) : [];
-		if (rects.length) yield { text, complete: true, margin: false, rects };
-		for (const part of elements.filter(paintsUnknownText)) {
-			// A list marker is outside its item, in the padding of the list.
-			const boxes = isListItem(part) && part !== element ? [part, part.parentElement] : [part];
-			unknown.push({ text: "", complete: false, margin: false, rects: paintedRects(boxes, media) });
-		}
-	}
-	if (!unknown.length) return;
-
-	// Only its position identifies unknown text, which is not enough where
-	// content for readers paints unknown text too.
-	const exposed = Array.from(page.contentArea.querySelectorAll("*")).filter((element) =>
-		!element.closest(HIDDEN) && (element.matches("[inert], [inert] *") || paintsUnknownText(element)));
-	const taken = paintedRects(exposed, media);
-	for (const artifact of unknown) {
-		const { rects } = artifact;
-		if (rects.length && !rects.some((rect) => taken.some((other) => overlaps(rect, other)))) yield artifact;
-	}
-}
-
-/**
- * @param {Node} node
- * @param {Map<string, string>} imageTexts - Text from `readImageTexts()`.
- * @returns {string} Text that the node paints, except where `paintsUnknownText()` holds.
- */
-function paintedText(node, imageTexts) {
-	if (node.nodeType !== Node.ELEMENT_NODE) return node instanceof Text ? node.data : "";
-	if (node.matches("script, style")) return "";
-	if (node.matches(IMAGES)) return imageTexts.get(imageURL(node)) ?? "";
+function readArtifacts(page, media) {
+	const boxes = Object.values(page.marginBoxes ?? {}).filter(Boolean);
+	const hidden = Array.from(page.contentArea?.querySelectorAll(HIDDEN) ?? [], (element) =>
+		[element, ...element.querySelectorAll("*")]);
 	return [
-		...generatedStrings(node, "::before"),
-		...Array.from(node.childNodes, (child) => paintedText(child, imageTexts)),
-		...generatedStrings(node, "::after"),
-	].join("");
-}
-
-function generatedStrings(element, pseudo) {
-	const { content } = getComputedStyle(element, pseudo);
-	return isGenerated(content) ? cssStrings(content) : [];
-}
-
-/**
- * @param {Element} element
- * @returns {boolean} Whether the element itself can paint text that is not in the document.
- */
-function paintsUnknownText(element) {
-	return element.matches(OPAQUE) || Boolean(element.shadowRoot) || isListItem(element) ||
-		["::before", "::after"].some((pseudo) => {
-			const { content } = getComputedStyle(element, pseudo);
-			return isGenerated(content) && !isOnlyStrings(content);
-		});
-}
-
-function isListItem(element) {
-	return getComputedStyle(element).display === "list-item";
-}
-
-function isOnlyStrings(content) {
-	return !content.replace(CSS_STRINGS, "").trim();
-}
-
-function overlaps(a, b) {
-	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-function isGenerated(content) {
-	return content !== "none" && content !== "normal";
+		{ margin: true, rects: paintedRects(boxes, media) },
+		{ margin: false, rects: paintedRects(hidden.flat(), media) },
+	];
 }
 
 /**
@@ -427,10 +291,6 @@ function contentText(element) {
 
 function trackSizes(grid) {
 	return grid.replace(/\[[^\]]*\]/g, "").trim().split(/\s+/).map(parseFloat);
-}
-
-function cssStrings(content) {
-	return Array.from(content.matchAll(CSS_STRINGS), ([, text]) => text.replace(/\\(.)/g, "$1"));
 }
 
 function collapse(text) {

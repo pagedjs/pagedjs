@@ -3,20 +3,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { PagedPrinter } from "../../src/printer/PagedPrinter.js";
-import { chromiumPDF, readObjects, readPDF, readStructure, workspace } from "./helpers.js";
+import { chromiumPDF, print, readObjects, readPDF, readStructure } from "./helpers.js";
 
 const SAMPLES = fileURLToPath(new URL("./samples/", import.meta.url));
 
 // Chromium rounds the page size to whole device pixels of 0.24pt.
 const ROUNDING = 0.13;
-
-async function print(t, html) {
-	const directory = await workspace(t, { "book.html": html });
-	const printer = new PagedPrinter();
-	const warnings = [];
-	printer.on("warning", (message) => warnings.push(message));
-	return { ...await printer.print(join(directory, "book.html")), warnings };
-}
 
 test("keeps the spaces of a heading in its bookmark where its lines break", async (t) => {
 	const readOriginal = chromiumPDF(t);
@@ -44,7 +36,7 @@ test("keeps the spaces of a heading in its bookmark where its lines break", asyn
 });
 
 test("writes HTML metadata to the Info dictionary and XMP", async () => {
-	const { pdf } = await new PagedPrinter().print(join(SAMPLES, "meta.html"));
+	const pdf = await new PagedPrinter().pdf(join(SAMPLES, "meta.html"));
 	const { info, xmp } = await readPDF(pdf);
 
 	assert.equal(info.Title, "Auroræ: Their Characters and Spectra");
@@ -101,10 +93,9 @@ test("reads dates from metadata and reports invalid ones", async (t) => {
 });
 
 test("adds no title to a document without a title or language", async (t) => {
-	const { pdf, metadata } = await print(t, "<!doctype html><p>Text</p>");
+	const { pdf } = await print(t, "<!doctype html><p>Text</p>");
 	const { info, xmp, pages } = await readPDF(pdf);
 
-	assert.deepEqual(metadata, {});
 	assert.equal(info.Title, undefined);
 	assert.equal(info.Author, undefined);
 	assert.equal(xmp.get("dc:title"), null);

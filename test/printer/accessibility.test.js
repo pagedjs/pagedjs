@@ -2,23 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PagedPrinter } from "../../src/printer/PagedPrinter.js";
-import { chromiumPDF, readObjects, readPDF, readStructure, renderPDF, run, workspace, withoutListBodies } from "./helpers.js";
+import { chromiumPDF, print, readObjects, readPDF, readStructure, renderPDF, run, workspace, withoutListBodies } from "./helpers.js";
 
 const PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='20'%3E%3Ctext y='15'%3Edrawn%3C/text%3E%3C/svg%3E";
 // One gray pixel.
 const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==";
 const IDENTIFIER = /<pdfuaid:part>1<\/pdfuaid:part>/;
-
-async function print(t, html, { scripts = {}, ...options } = {}) {
-	const directory = await workspace(t, { "book.html": html, ...scripts });
-	const printer = new PagedPrinter({
-		additionalScripts: Object.keys(scripts).map((name) => join(directory, name)), ...options,
-	});
-	const warnings = [];
-	printer.on("warning", (message) => warnings.push(message));
-	return { ...await printer.print(join(directory, "book.html")), warnings };
-}
 
 const document = (body, { head = "<title>Book</title>", style = "" } = {}) => `<!doctype html>
 	<html lang="en">${head}<style>

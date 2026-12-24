@@ -3,8 +3,7 @@ import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Chrome } from "./chrome.js";
-// Built from pdf/postprocess.js, so that the package does not depend on @libpdf/core.
-import { postprocess } from "../../dist/paged.pdf.js";
+import { postprocess } from "./pdf/postprocess.js";
 
 /** @import { Page } from "./page.js" */
 

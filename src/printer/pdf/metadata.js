@@ -1,4 +1,4 @@
-import { PdfName } from "@libpdf/core";
+import { PdfName } from "../../../dist/paged.pdf.js";
 
 /** @import { DocumentMetadata, PDF } from "@libpdf/core" */
 

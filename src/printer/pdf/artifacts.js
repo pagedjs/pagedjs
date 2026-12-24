@@ -1,5 +1,5 @@
 import { deflateSync } from "node:zlib";
-import { PdfName } from "@libpdf/core";
+import { PdfName } from "../../../dist/paged.pdf.js";
 import { multiply, readPieces } from "./content-stream.js";
 
 /** @import { PDF, PDFPage } from "@libpdf/core" */

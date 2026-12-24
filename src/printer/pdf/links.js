@@ -1,4 +1,4 @@
-import { PdfArray, PdfDict, PdfName, PdfNumber, PdfString } from "@libpdf/core";
+import { PdfArray, PdfDict, PdfName, PdfNumber, PdfString } from "../../../dist/paged.pdf.js";
 
 /** @import { PDF, PDFPage } from "@libpdf/core" */
 /** @import { Rect } from "../browser.js" */

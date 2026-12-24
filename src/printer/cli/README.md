@@ -180,4 +180,4 @@ The options are `styles`, `additionalScripts`, `timeout`, `pdfUA` and `chrome`, 
 
 ## Development
 
-`npm run build` bundles `browser.js` with Paged.js into `dist/paged.printer.js`, which `PagedPrinter` injects into the document. It also bundles `pdf/postprocess.js` with the parts of `@libpdf/core` that it uses into `dist/paged.pdf.js`, so installing `pagedjs` does not install that library. `npm run test:printer` builds it and prints documents with the command. The Chrome version is set in `chrome.js`.
+`npm run build` bundles `browser.js` with Paged.js into `dist/paged.printer.js`, which `PagedPrinter` injects into the document. It also bundles the parts of `@libpdf/core` that `pdf/libpdf.js` names into `dist/paged.pdf.js`, so installing `pagedjs` does not install that library. `npm run test:printer` builds it and prints documents with the command. The Chrome version is set in `chrome.js`.

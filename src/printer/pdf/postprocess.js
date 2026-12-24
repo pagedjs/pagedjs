@@ -1,4 +1,4 @@
-import { PDF, PdfArray, PdfNumber } from "@libpdf/core";
+import { PDF, PdfArray, PdfNumber } from "../../../dist/paged.pdf.js";
 import { markArtifacts } from "./artifacts.js";
 import { readBookmarks, restoreTitles } from "./bookmarks.js";
 import { describeLinks } from "./links.js";

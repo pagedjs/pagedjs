@@ -1,4 +1,4 @@
-import { PdfString } from "@libpdf/core";
+import { PdfString } from "../../../dist/paged.pdf.js";
 
 /** @import { PDF, PdfDict } from "@libpdf/core" */
 

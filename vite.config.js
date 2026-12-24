@@ -64,7 +64,7 @@ const scripts = {
 
 // Node.js modules by build mode, with the parts of their libraries that src/printer uses
 const modules = {
-	pdf: { entry: "src/printer/pdf/postprocess.js", external: [/^@google-cloud\//] },
+	pdf: { entry: "src/printer/pdf/libpdf.js", external: [/^@google-cloud\//] },
 };
 
 export default defineConfig(({ mode }) => {

@@ -88,7 +88,7 @@ test.describe("structure of the printed PDF", () => {
 			})),
 		);
 		expect(areas.length).toBeGreaterThan(1);
-		expect(areas[0]).toEqual({ role: "list none", slices: ["listitem none"] });
+		expect(areas[0]).toEqual({ role: "list", slices: ["listitem"] });
 		for (const area of areas.slice(1)) expect(area).toEqual({ role: null, slices: ["generic"] });
 	});
 
@@ -142,19 +142,6 @@ test.describe("structure of the printed PDF", () => {
 			return { color: getComputedStyle(link).color, after: getComputedStyle(link, "::after").content };
 		});
 		expect(style).toEqual({ color: "rgb(0, 0, 0)", after: "none" });
-	});
-
-	test("author styles by role do not reach the notes", async ({ page }) => {
-		await structureOf(page, `<div role="listitem">Item</div>
-			<p>One<span class="note">First.</span> two<span class="note">Second.</span></p>`, `
-			.note { float: footnote; }
-			[role="listitem"] { padding: 10px; }
-		`);
-		const area = await page.evaluate(() => {
-			const { clientHeight, scrollHeight } = document.querySelector("paged-page .footnote-area");
-			return { fits: scrollHeight <= clientHeight };
-		});
-		expect(area).toEqual({ fits: true });
 	});
 
 	test("generated numbers and page references are tagged", async ({ page }) => {

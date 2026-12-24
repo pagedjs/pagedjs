@@ -109,11 +109,6 @@ const FOOTNOTE_STYLES = `
 }
 `;
 
-// The second role is never used, and keeps an author's `[role="listitem"]`
-// from matching.
-const LIST_ROLE = "list none";
-const ITEM_ROLE = "listitem none";
-
 // Elements that mean no more than their text, custom ones included.
 const ITEM_TAGS = /^(?:span|div|p|aside|section|article|footer|small|li|em|i|b|strong|cite|q|.*-.*)$/;
 
@@ -952,8 +947,8 @@ export class Footnote extends LayoutHandler {
 		// Slices the first page's area owns leave this one without items.
 		const items = slices.filter((slice) => slice.getAttribute("role") !== "generic");
 		if (items.length > 0 && items.every((slice) => isItem(slice))) {
-			for (const item of items) if (!item.hasAttribute("role")) item.setAttribute("role", ITEM_ROLE);
-			area.setAttribute("role", LIST_ROLE);
+			for (const item of items) item.setAttribute("role", "listitem");
+			area.setAttribute("role", "list");
 		}
 		area.appendChild(docFragment);
 

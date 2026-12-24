@@ -125,7 +125,7 @@ test.describe("the footnote call is separate from the note", () => {
 			})),
 		);
 		expect(slices.length).toBeGreaterThan(1);
-		expect(slices[0]).toMatchObject({ id: "n1", role: "listitem none", first: true, continues: null });
+		expect(slices[0]).toMatchObject({ id: "n1", role: "listitem", first: true, continues: null });
 		for (const [index, slice] of slices.slice(1).entries()) {
 			expect(slice).toMatchObject({ id: `n1~${index + 2}`, role: "generic", first: false, continues: "fn-0" });
 		}

@@ -27,7 +27,6 @@ import {
 	safeMatches,
 	stampGenerated,
 } from "./footnoteSelectors.js";
-import { quoteCssString } from "../utils/css.js";
 import { removeStyleAttribute } from "../utils/dom.js";
 
 /** @import { ComposedScope, NoteStamps } from "./footnoteSelectors.js" */
@@ -48,9 +47,8 @@ const AREA = "data-footnote-area";
 const DISPLAY_ATTRIBUTE = "data-footnote-display";
 // The link from a composed call to its note.
 const LINK = "data-footnote-link";
-// A composed note whose marker text is held in MARKER_TEXT.
-const RESOLVED_MARKER = "data-footnote-resolved-marker";
-const MARKER_TEXT = "--paged-footnote-marker-text";
+// The text of a composed note's marker.
+const MARKER_TEXT = "data-footnote-marker-text";
 const COUNTER_VALUE = "--paged-footnote-counter-value";
 
 /**
@@ -103,8 +101,8 @@ const FOOTNOTE_STYLES = `
 }
 }
 /* Chromium leaves a counter() in a marker out of a tagged PDF. */
-[${RESOLVED_MARKER}]::marker {
-  content: var(${MARKER_TEXT}) !important;
+[${MARKER_TEXT}]::marker {
+  content: attr(${MARKER_TEXT}) !important;
 }
 [${CONTINUATION}]::marker {
   content: "" !important;
@@ -1212,9 +1210,7 @@ export class Footnote extends LayoutHandler {
 	 */
 	#showMarker(note, entry) {
 		const text = this.#numberText(entry.markerContent, entry);
-		if (text === null) return;
-		note.setAttribute(RESOLVED_MARKER, "");
-		note.style.setProperty(MARKER_TEXT, quoteCssString(text));
+		if (text !== null) note.setAttribute(MARKER_TEXT, text);
 	}
 
 	#sweepComposed() {
@@ -1435,11 +1431,9 @@ export class Footnote extends LayoutHandler {
 			entry,
 			policy: readFootnotePolicy(entry.bodyElement),
 			display: readFootnoteDisplay(entry.bodyElement),
-			markerContent: getComputedStyle(entry.bodyElement, "::marker").content,
 		}));
-		for (const { entry, policy, display, markerContent } of read) {
+		for (const { entry, policy, display } of read) {
 			entry.policy = policy;
-			entry.markerContent = markerContent;
 			if (display === entry.display) continue;
 			entry.display = display;
 			this.#writeDisplay(entry);

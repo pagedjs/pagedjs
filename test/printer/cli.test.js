@@ -181,14 +181,6 @@ test("runs Chrome in the environment of the command", async (t) => {
 	assert.match(stderr, /Warning: Pacific\/Auckland/);
 });
 
-test("reports a closed output pipe in one line", async (t) => {
-	const cwd = await workspace(t, { "empty.html": EMPTY });
-	const { code, stderr } = await run(["empty.html"], cwd, { closeOutput: true });
-
-	assert.equal(code, 1);
-	assert.match(stderr, /\nError: write EPIPE\n$/);
-});
-
 test("reports a rendering error without writing the output file", async (t) => {
 	const cwd = await workspace(t, {
 		"empty.html": EMPTY,

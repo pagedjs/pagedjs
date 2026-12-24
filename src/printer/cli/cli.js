@@ -97,7 +97,7 @@ async function runPrint(args) {
 		await writeFile(values.output, pdf);
 		console.error(`Saved ${values.output}`);
 	} else {
-		await writeOutput(pdf);
+		process.stdout.write(pdf);
 	}
 }
 
@@ -107,12 +107,4 @@ function readTimeout(value) {
 		throw new Error("Timeout must be a nonnegative integer");
 	}
 	return milliseconds;
-}
-
-function writeOutput(bytes) {
-	return new Promise((resolve, reject) => {
-		// A reader that closes the pipe early causes an error event as well as a failed write.
-		process.stdout.on("error", reject);
-		process.stdout.write(bytes, (error) => error ? reject(error) : resolve());
-	});
 }

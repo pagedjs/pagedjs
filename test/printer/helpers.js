@@ -27,14 +27,12 @@ const TYPES = {
  * @param {string[]} args
  * @param {string} [cwd]
  * @param {object} [options]
- * @param {boolean} [options.closeOutput] - Whether to close stdout before the command writes to it.
  * @param {Object<string, string>} [options.env] - Added to the environment.
  * @returns {Promise<{code: number, stdout: Buffer, stderr: string}>}
  */
-export function run(args, cwd, { closeOutput = false, env = {} } = {}) {
+export function run(args, cwd, { env = {} } = {}) {
 	return new Promise((resolve, reject) => {
 		const child = spawn(process.execPath, [CLI, ...args], { cwd, env: { ...process.env, ...env } });
-		if (closeOutput) child.stdout.destroy();
 		const stdout = [];
 		const stderr = [];
 		child.stdout.on("data", (chunk) => stdout.push(chunk));

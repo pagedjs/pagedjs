@@ -7,6 +7,7 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDF } from "@libpdf/core";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { PagedPrinter } from "../../src/printer/PagedPrinter.js";
 
 /** @import { RequestListener } from "node:http" */
 /** @import { TestContext } from "node:test" */
@@ -59,6 +60,25 @@ export async function workspace(t, files) {
 		await writeFile(join(directory, name), contents);
 	}
 	return directory;
+}
+
+/**
+ * Print a document with `PagedPrinter`.
+ *
+ * @param {TestContext} t
+ * @param {string} html
+ * @param {object} [options] - Options for `PagedPrinter`.
+ * @param {Object<string, string>} [options.scripts] - Additional scripts by filename.
+ * @returns {Promise<{pdf: Buffer, warnings: string[]}>}
+ */
+export async function print(t, html, { scripts = {}, ...options } = {}) {
+	const directory = await workspace(t, { "book.html": html, ...scripts });
+	const printer = new PagedPrinter({
+		additionalScripts: Object.keys(scripts).map((name) => join(directory, name)), ...options,
+	});
+	const warnings = [];
+	printer.on("warning", (message) => warnings.push(message));
+	return { pdf: await printer.pdf(join(directory, "book.html")), warnings };
 }
 
 /**

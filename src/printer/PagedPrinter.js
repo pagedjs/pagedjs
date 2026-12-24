@@ -7,15 +7,6 @@ import { Chrome } from "./chrome.js";
 import { postprocess } from "../../dist/paged.pdf.js";
 
 /** @import { Page } from "./page.js" */
-/** @import { PageData } from "./browser.js" */
-
-/**
- * @typedef {object} PrintResult
- * @property {Buffer} pdf - PDF bytes with the document's metadata, trim boxes, link descriptions and artifacts.
- * @property {Object<string, string>} metadata - Title, `lang` and named meta tags by lowercase name.
- * @property {string[]} headings - Text of each heading as it is in the bookmarks.
- * @property {PageData[]} pages - Geometry, links and artifacts of each sheet.
- */
 
 export { MissingBrowserError } from "./chrome.js";
 
@@ -60,19 +51,9 @@ export class PagedPrinter extends EventEmitter {
 
 	/**
 	 * @param {string} input - Local HTML or XHTML path, or a URL.
-	 * @returns {Promise<Buffer>} PDF bytes.
+	 * @returns {Promise<Buffer>} PDF bytes with the document's metadata, trim boxes, link descriptions and artifacts.
 	 */
 	async pdf(input) {
-		return (await this.print(input)).pdf;
-	}
-
-	/**
-	 * Print a document, keeping the data read from it.
-	 *
-	 * @param {string} input - Local HTML or XHTML path, or a URL.
-	 * @returns {Promise<PrintResult>}
-	 */
-	async print(input) {
 		const url = await inputURL(input);
 		let timer;
 		const deadline = new Promise((_, reject) => {
@@ -115,11 +96,10 @@ export class PagedPrinter extends EventEmitter {
 		this.emit("rendered", data.pages.length);
 
 		const printed = await page.pdf();
-		const pdf = await postprocess(printed, data, {
+		return postprocess(printed, data, {
 			pdfUA: this.#pdfUA,
 			warn: (message) => this.emit("warning", message),
 		});
-		return { pdf, ...data };
 	}
 }
 

@@ -144,17 +144,6 @@ test.describe("structure of the printed PDF", () => {
 		expect(style).toEqual({ color: "rgb(0, 0, 0)", after: "none" });
 	});
 
-	test("calls of notes that share an id link to their own notes", async ({ page }) => {
-		await structureOf(page, `<p>One<span class="note" id="n">First.</span>
-			two<span class="note" id="n">Second.</span></p>`, ".note { float: footnote; } #n { color: red; }");
-		const targets = await page.evaluate(() =>
-			[...document.querySelectorAll("paged-page footnote-call a")].map((link) => {
-				const note = document.getElementById(decodeURIComponent(link.hash.slice(1)));
-				return [note.textContent, getComputedStyle(note).color];
-			}));
-		expect(targets).toEqual([["First.", "rgb(255, 0, 0)"], ["Second.", "rgb(255, 0, 0)"]]);
-	});
-
 	test("author styles by role do not reach the notes", async ({ page }) => {
 		await structureOf(page, `<div role="listitem">Item</div>
 			<p>One<span class="note">First.</span> two<span class="note">Second.</span></p>`, `

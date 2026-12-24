@@ -254,8 +254,6 @@ export class Footnote extends LayoutHandler {
 	#nestedCount = 0;
 	/** @type {Set<string>} The counter styles the author defines. */
 	#counterStyles = new Set();
-	/** @type {Map<string, object>} The entry each note id names. */
-	#idOwners = new Map();
 	/** The map's entries in source order, which the measure area keeps. */
 	#entries = [];
 	/**
@@ -732,7 +730,6 @@ export class Footnote extends LayoutHandler {
 	 */
 	#forgetContent() {
 		this.#footnoteMap.clear();
-		this.#idOwners.clear();
 		this.#entries = [];
 		this.#flow.destroy();
 		this.#detachBodies();
@@ -1135,17 +1132,13 @@ export class Footnote extends LayoutHandler {
 	}
 
 	/**
-	 * The id a call's link names: the one the engine knows the note by, or a
-	 * numbered one when another note has the same id. The engine makes rules
-	 * for `#id` match `id~…` too, so that note keeps its styles.
+	 * The id a call's link names: the author's, or a generated one.
 	 *
 	 * @param {object} entry - A footnote map entry.
 	 * @returns {string}
 	 */
 	#noteId(entry) {
-		const id = this.context.cloneMap.names.get(entry.bodyElement);
-		if (!this.#idOwners.has(id)) this.#idOwners.set(id, entry);
-		return this.#idOwners.get(id) === entry ? id : `${id}~${entry.id}`;
+		return this.context.cloneMap.names.get(entry.bodyElement);
 	}
 
 	/**

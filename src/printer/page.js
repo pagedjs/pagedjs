@@ -93,6 +93,29 @@ export class Page extends EventEmitter {
 	}
 
 	/**
+	 * Answer the requests for scripts under an address. A script that cannot be read gets HTTP 404.
+	 *
+	 * @param {string} address - Beginning of the scripts' URLs.
+	 * @param {function(string): Promise<Buffer>} read - Receives the URL of a script.
+	 * @returns {Promise<void>}
+	 */
+	async serveScripts(address, read) {
+		this.#session.on("Fetch.requestPaused", async ({ requestId, request }) => {
+			const script = await read(request.url).catch(() => null);
+			this.#session.send("Fetch.fulfillRequest", {
+				requestId,
+				responseCode: script ? 200 : 404,
+				responseHeaders: [
+					{ name: "Content-Type", value: "text/javascript; charset=utf-8" },
+					{ name: "Access-Control-Allow-Origin", value: "*" },
+				],
+				body: script?.toString("base64"),
+			});
+		});
+		await this.#session.send("Fetch.enable", { patterns: [{ urlPattern: `${address}*` }] });
+	}
+
+	/**
 	 * Load the current document again from the given HTML, at the same address.
 	 *
 	 * @param {string} html

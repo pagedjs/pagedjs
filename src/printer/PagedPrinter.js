@@ -3,13 +3,12 @@ import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Chrome } from "./chrome.js";
+import { loadPaged } from "./modules.js";
 import { postprocess } from "./pdf/postprocess.js";
 
 /** @import { Page } from "./page.js" */
 
 export { MissingBrowserError } from "./chrome.js";
-
-const SCRIPT_PATH = fileURLToPath(new URL("../../dist/paged.printer.js", import.meta.url));
 
 // The polyfill's bundles in 0.x and 1.0, and its 1.0 source in a local or CDN copy of the package.
 const POLYFILLS = ["*/paged.polyfill.*", "*/pagedjs/src/polyfill.js*", "*/pagedjs@*/src/polyfill.js*"];
@@ -85,7 +84,7 @@ export class PagedPrinter extends EventEmitter {
 			throw new Error("The document loads its own copy of Paged.js. Remove that script to print it with paged.");
 		}
 
-		await page.addScript({ path: SCRIPT_PATH });
+		await loadPaged(page);
 		// Only a local document can link to local files.
 		const link = url.protocol === "file:";
 		for (const style of this.#styles) await page.addStyle(resource(style, link));

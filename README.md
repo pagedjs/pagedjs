@@ -165,7 +165,7 @@ flows.
 ```sh
 npm install
 npm start      # dev server at http://localhost:9090/
-npm run build  # build the library, polyfill and command into dist/
+npm run build  # build the library, polyfill and the command's PDF library into dist/
 npm test       # Playwright tests in test/
 npm run test:printer  # build and test PagedPrinter and the paged command
 npm run lint   # eslint src test specs

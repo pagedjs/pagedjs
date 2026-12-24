@@ -80,6 +80,18 @@ test("prints a URL with its linked styles and late images", async (t) => {
 	assert.doesNotMatch(stderr, /favicon/);
 });
 
+test("prints a URL whose import map names other copies of the packages", async (t) => {
+	const imports = { lit: "/missing.js", "lit-html": "/missing.js", "@pagedjs/fragmentainers": "/missing.js" };
+	const url = await serve(t, {
+		"book.html": BOOK.replace("<title>", `<script type="importmap">${JSON.stringify({ imports })}</script><title>`),
+	});
+	const { code, stdout, stderr } = await run([`${url}book.html`]);
+
+	assert.equal(code, 0, stderr);
+	assert.equal((await readPDF(stdout)).pages.length, 3);
+	assert.doesNotMatch(stderr, /Warning/);
+});
+
 test("prints an XHTML URL with a fragment", async (t) => {
 	const cwd = await workspace(t, {
 		"book.xhtml": `<?xml version="1.0" encoding="UTF-8"?>

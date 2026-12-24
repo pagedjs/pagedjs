@@ -39,7 +39,7 @@
     "vite": "^6.4.0"
   },
   "scripts": {
-    "build": "vite build && vite build --mode polyfill && vite build --mode printer && vite build --mode pdf",
+    "build": "vite build && vite build --mode polyfill && vite build --mode pdf",
     "start": "vite",
     "test": "playwright test --config test/playwright.config.js",
     "test:printer": "npm run build && node src/printer/cli/cli.js install && node --test \"test/printer/*.test.js\"",

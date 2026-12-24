@@ -69,31 +69,18 @@ function licensesPlugin(fileName) {
 	};
 }
 
-// Script-tag bundles by build mode
-const scripts = {
-	polyfill: { entry: "src/polyfill.js", name: "PagedPolyfill", fileName: "paged.polyfill.js", sourcemap: true },
-	// Injected into the document by src/printer/PagedPrinter.js
-	printer: { entry: "src/printer/browser.js", name: "Paged", fileName: "paged.printer.js", sourcemap: false },
-};
-
-// Node.js modules by build mode, with the parts of their libraries that src/printer uses
-const modules = {
-	pdf: { entry: "src/printer/pdf/libpdf.js", external: [/^@google-cloud\//] },
-};
-
 export default defineConfig(({ mode }) => {
-	const script = scripts[mode];
-	if (script) {
+	if (mode === "polyfill") {
 		return {
 			build: {
 				lib: {
-					entry: resolve(__dirname, script.entry),
-					name: script.name,
+					entry: resolve(__dirname, "src/polyfill.js"),
+					name: "PagedPolyfill",
 					formats: ["iife"],
-					fileName: () => script.fileName,
+					fileName: () => "paged.polyfill.js",
 				},
 				target: "esnext",
-				sourcemap: script.sourcemap,
+				sourcemap: true,
 				minify: true,
 				emptyOutDir: false,
 			},
@@ -101,21 +88,21 @@ export default defineConfig(({ mode }) => {
 		};
 	}
 
-	const module = modules[mode];
-	if (module) {
+	// A Node.js module with the parts of @libpdf/core that src/printer uses
+	if (mode === "pdf") {
 		return {
 			build: {
-				ssr: module.entry,
+				ssr: "src/printer/pdf/libpdf.js",
 				target: "node22",
 				minify: true,
 				emptyOutDir: false,
 				rollupOptions: {
-					external: module.external,
-					output: { entryFileNames: `paged.${mode}.js`, inlineDynamicImports: true },
+					external: [/^@google-cloud\//],
+					output: { entryFileNames: "paged.pdf.js", inlineDynamicImports: true },
 				},
 			},
 			ssr: { noExternal: true },
-			plugins: [unsignedPlugin(), bannerPlugin(), licensesPlugin(`THIRD-PARTY-NOTICES.${mode}.txt`)],
+			plugins: [unsignedPlugin(), bannerPlugin(), licensesPlugin("THIRD-PARTY-NOTICES.pdf.txt")],
 		};
 	}
 

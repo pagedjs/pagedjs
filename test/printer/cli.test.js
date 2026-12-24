@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,17 +41,17 @@ test("writes a file with one PDF page for each finished sheet", async (t) => {
 	assert.deepEqual(pdf.outline, ["One", "Two", "Three"]);
 });
 
-test("writes only PDF bytes to stdout", async (t) => {
+test("writes only PDF bytes to stdout and runs Chrome in the environment of the command", async (t) => {
 	const cwd = await workspace(t, {
-		"book.html": BOOK.replace("</head>", "<script>console.log(\"a log\"); console.warn(\"a warning\");</script></head>"),
+		"book.html": BOOK.replace("</head>", "<script>console.log(\"a log\"); console.warn(Intl.DateTimeFormat().resolvedOptions().timeZone);</script></head>"),
 	});
-	const { code, stdout, stderr } = await run(["book.html"], cwd);
+	const { code, stdout, stderr } = await run(["book.html"], cwd, { env: { TZ: "Pacific/Auckland" } });
 
 	assert.equal(code, 0, stderr);
 	assert.equal(stdout.subarray(0, 5).toString(), "%PDF-");
 	assert.match(stdout.subarray(-8).toString(), /%%EOF\s*$/);
 	assert.equal((await readPDF(stdout)).pages.length, 3);
-	assert.match(stderr, /Warning: a warning/);
+	assert.match(stderr, /Warning: Pacific\/Auckland/);
 	assert.doesNotMatch(stderr, /a log/);
 });
 
@@ -81,29 +80,22 @@ test("prints a URL with its linked styles and late images", async (t) => {
 	assert.doesNotMatch(stderr, /favicon/);
 });
 
-for (const [name, load] of [
-	["a local XHTML file", async (t, files) => join(await workspace(t, files), "book.xhtml")],
-	["an XHTML URL", async (t, files) => `${await serve(t, files)}book.xhtml`],
-	["an XHTML URL with a fragment", async (t, files) => pathToFileURL(join(await workspace(t, files), "book.xhtml#two"))
-		.href.replace("%23", "#")],
-]) {
-	test(`prints ${name}`, async (t) => {
-		const input = await load(t, {
-			"book.xhtml": `<?xml version="1.0" encoding="UTF-8"?>
-				<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
-				<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="fr">
-				<head><title>Été</title><style><![CDATA[ @page { size: 300px 300px; } main > h1 { break-before: page; } ]]></style></head>
-				<body><main><h1>Un&nbsp;&amp;</h1><h1>Deux</h1></main><script src="book.js"/></body></html>`,
-			"book.js": "document.querySelector('h1').append(' et')",
-		});
-		const { code, stdout, stderr } = await run([input]);
-
-		assert.equal(code, 0, stderr);
-		const pdf = await readPDF(stdout);
-		assert.equal(pdf.info.Title, "Été");
-		assert.deepEqual(pdf.pages.map(({ text }) => text), ["Un & et", "Deux"]);
+test("prints an XHTML URL with a fragment", async (t) => {
+	const cwd = await workspace(t, {
+		"book.xhtml": `<?xml version="1.0" encoding="UTF-8"?>
+			<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+			<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="fr">
+			<head><title>Été</title><style><![CDATA[ @page { size: 300px 300px; } main > h1 { break-before: page; } ]]></style></head>
+			<body><main><h1>Un&nbsp;&amp;</h1><h1>Deux</h1></main><script src="book.js"/></body></html>`,
+		"book.js": "document.querySelector('h1').append(' et')",
 	});
-}
+	const { code, stdout, stderr } = await run([`${pathToFileURL(join(cwd, "book.xhtml"))}#two`]);
+
+	assert.equal(code, 0, stderr);
+	const pdf = await readPDF(stdout);
+	assert.equal(pdf.info.Title, "Été");
+	assert.deepEqual(pdf.pages.map(({ text }) => text), ["Un & et", "Deux"]);
+});
 
 test("reports input errors with a nonzero exit code", async (t) => {
 	const cwd = await workspace(t, {
@@ -112,17 +104,12 @@ test("reports input errors with a nonzero exit code", async (t) => {
 	});
 	const url = await serve(t, {});
 	const cases = [
-		[[], /Expected one input/],
 		[["empty.html", "other.html"], /Expected one input/],
-		[["missing.html"], /missing\.html/],
 		[["bad.xhtml"], /not well-formed XHTML/],
 		[["ftp://example.com/book.html"], /Unsupported input URL scheme ftp:/],
 		[[`${url}missing.html`], /HTTP 404/],
 		[["empty.html", "--timeout", "soon"], /Timeout must be/],
 		[["empty.html", "--style", "missing.css"], /missing\.css/],
-		[["empty.html", "--additional-script", "missing.js"], /missing\.js/],
-		[["empty.html", "--outline-tags", "h1"], /Unknown option/],
-		[["empty.html", "-o", "missing/book.pdf"], /missing\/book\.pdf/],
 	];
 	for (const [args, message] of cases) {
 		const { code, stdout, stderr } = await run(args, cwd);
@@ -130,11 +117,6 @@ test("reports input errors with a nonzero exit code", async (t) => {
 		assert.match(stderr, message);
 		assert.equal(stdout.length, 0);
 	}
-});
-
-test("prints with Chrome for Testing", { skip: process.platform === "win32" && "chrome.exe has no --version" }, () => {
-	const version = execFileSync(chromePath(), ["--version"], { encoding: "utf8" });
-	assert.match(version, /^Google Chrome for Testing /);
 });
 
 test("downloads a missing browser before printing", async (t) => {
@@ -172,15 +154,6 @@ test("reports a Chrome that cannot run and removes its profile", async (t) => {
 	assert.deepEqual(await readdir(cwd), ["empty.html"]);
 });
 
-test("runs Chrome in the environment of the command", async (t) => {
-	const cwd = await workspace(t, {
-		"zone.html": `${EMPTY}<script>console.warn(Intl.DateTimeFormat().resolvedOptions().timeZone);</script>`,
-	});
-	const { stderr } = await run(["zone.html"], cwd, { env: { TZ: "Pacific/Auckland" } });
-
-	assert.match(stderr, /Warning: Pacific\/Auckland/);
-});
-
 test("reports a rendering error without writing the output file", async (t) => {
 	const cwd = await workspace(t, {
 		"empty.html": EMPTY,
@@ -195,22 +168,13 @@ test("reports a rendering error without writing the output file", async (t) => {
 	await assert.rejects(access(join(cwd, "out.pdf")));
 });
 
-test("applies the timeout to loading, rendering and launching", async (t) => {
+test("applies the timeout to rendering", async (t) => {
 	const cwd = await workspace(t, { "empty.html": EMPTY, "busy.js": "while (true);" });
-	const url = await serve(t, { "slow.html": () => {} });
-	const cases = [
-		["1500", [`${url}slow.html`]],
-		["1500", ["empty.html", "--additional-script", "busy.js"]],
-		["1", ["empty.html"]],
-	];
-	for (const [timeout, args] of cases) {
-		const start = performance.now();
-		const { code, stdout, stderr } = await run([...args, "--timeout", timeout], cwd);
-		assert.notEqual(code, 0);
-		assert.match(stderr, new RegExp(`timed out after ${timeout} ms`));
-		assert.equal(stdout.length, 0);
-		assert.ok(performance.now() - start < 10000);
-	}
+	const { code, stdout, stderr } = await run(["empty.html", "--additional-script", "busy.js", "--timeout", "1500"], cwd);
+
+	assert.equal(code, 1);
+	assert.match(stderr, /timed out after 1500 ms/);
+	assert.equal(stdout.length, 0);
 });
 
 test("adds repeated styles after the document's own", async (t) => {

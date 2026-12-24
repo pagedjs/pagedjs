@@ -79,7 +79,7 @@ The PDF is tagged for accessibility and has bookmarks for the document's heading
 -h, --help                    Display help
 ```
 
-Both `--style` and `--additional-script` take a path or a URL. Styles are added after the document's own. Relative URLs inside a local stylesheet resolve against the document.
+Both `--style` and `--additional-script` take a path or a URL. Styles are added after the document's own. For a document loaded from a web address, relative URLs inside a local stylesheet resolve against the document.
 
 ### Metadata
 

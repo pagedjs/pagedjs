@@ -87,7 +87,9 @@ export class PagedPrinter extends EventEmitter {
 		}
 
 		await page.addScript({ path: SCRIPT_PATH });
-		for (const style of this.#styles) await page.addStyle(resource(style));
+		// Only a local document can link to local files.
+		const link = url.protocol === "file:";
+		for (const style of this.#styles) await page.addStyle(resource(style, link));
 		for (const script of this.#additionalScripts) await page.addScript(resource(script));
 
 		const data = await page.evaluate(() => window.Paged.render());
@@ -161,8 +163,7 @@ async function inputURL(input) {
 	return url;
 }
 
-function resource(input) {
-	const url = parseURL(input);
-	if (!url) return { path: resolve(input) };
-	return url.protocol === "file:" ? { path: fileURLToPath(url) } : { url: url.href };
+function resource(input, link = false) {
+	const url = parseURL(input) ?? pathToFileURL(resolve(input));
+	return url.protocol === "file:" && !link ? { path: fileURLToPath(url) } : { url: url.href };
 }

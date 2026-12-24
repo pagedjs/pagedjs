@@ -192,6 +192,20 @@ test("adds repeated styles after the document's own", async (t) => {
 	assert.match(stderr, new RegExp(`Rendered ${pages.length} page`));
 });
 
+test("resolves the URLs in a local stylesheet beside it", async (t) => {
+	const cwd = await workspace(t, { "book.html": BOOK });
+	const styles = await workspace(t, {
+		"print.css": "@import 'import.css'; @page { @top-center { content: url(header.svg); } }",
+		"import.css": "h1 { break-before: auto; }",
+		"header.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"60\" height=\"20\"><text y=\"15\">Header</text></svg>",
+	});
+	const { code, stdout, stderr } = await run(["book.html", "--style", join(styles, "print.css")], cwd);
+
+	assert.equal(code, 0, stderr);
+	const { pages } = await readPDF(stdout);
+	assert.match(pages[0].text, /One First Two.*Header/);
+});
+
 test("runs additional scripts before the only render", async (t) => {
 	const cwd = await workspace(t, {
 		"book.html": BOOK,

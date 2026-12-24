@@ -229,19 +229,6 @@ export function distinguishNested(rule, ordinal) {
 }
 
 /**
- * The token a `::footnote-call` branch selects its calls by.
- *
- * @param {string} subject - A selector branch without its pseudo-element.
- * @returns {string|null} "" for the branch of a rule without a subject, which
- *   selects every call, and null for one that selects no call.
- */
-export function callToken(subject) {
-	if (subject === `:where([${CALL}])`) return "";
-	const generated = subject.match(GENERATED_RULE);
-	return generated?.[1] === CALL ? generated[2] : null;
-}
-
-/**
  * Stamp the notes matched by the `::footnote-call` and `::footnote-marker`
  * rules nested in a style rule. StyleResolver leaves nested rules alone.
  *

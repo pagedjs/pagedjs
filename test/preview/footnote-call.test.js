@@ -272,34 +272,15 @@ test.describe("::footnote-call selects by the note", () => {
 		expect(style).toEqual({ position: "super", text: "1" });
 	});
 
-	test("a universal reset keeps the default call, and a layered call rule still wins", async ({ page }) => {
-		const position = () => page.evaluate(() => getComputedStyle(
-			window.__footnoteCallPreview.querySelector("[data-footnote-call] frag-pseudo")).fontVariantPosition);
-		await render(page, HTML, `${FLOAT} * { font: inherit; }`);
-		expect(await position()).toBe("super");
-		await page.evaluate(() => window.__footnoteCallPreview.destroy());
-		await render(page, HTML, `${FLOAT} @layer base { ::footnote-call { font-variant-position: normal; } }`);
-		expect(await position()).toBe("normal");
-	});
-
-	test("a nested call rule replaces the default number, in a layer or not", async ({ page }) => {
-		const rule = `.fn { &::footnote-call { content: "[" counter(footnote) "]"; font-variant-position: normal; color: ${RED}; } }`;
-		for (const css of [rule, `@layer book { ${rule} }`]) {
-			await render(page, HTML, `${FLOAT} ${css}`);
-			const result = await page.evaluate(() => {
-				const number = window.__footnoteCallPreview.querySelector("[data-footnote-call] frag-pseudo");
-				const { color, fontVariantPosition } = getComputedStyle(number);
-				return { text: number.textContent, color, fontVariantPosition };
-			});
-			expect(result).toEqual({ text: "[1]", color: RED, fontVariantPosition: "normal" });
-			await page.evaluate(() => window.__footnoteCallPreview.destroy());
-		}
-	});
-
-	test("a call rule without specificity replaces the default", async ({ page }) => {
-		await render(page, HTML, `${FLOAT} :where(.fn)::footnote-call { font-variant-position: normal; }`);
-		expect(await page.evaluate(() => getComputedStyle(
-			window.__footnoteCallPreview.querySelector("[data-footnote-call] frag-pseudo")).fontVariantPosition)).toBe("normal");
+	test("a nested call rule replaces the default number", async ({ page }) => {
+		await render(page, HTML, `${FLOAT}
+			.fn { &::footnote-call { content: "[" counter(footnote) "]"; font-variant-position: normal; color: ${RED}; } }`);
+		const result = await page.evaluate(() => {
+			const number = window.__footnoteCallPreview.querySelector("[data-footnote-call] frag-pseudo");
+			const { color, fontVariantPosition } = getComputedStyle(number);
+			return { text: number.textContent, color, fontVariantPosition };
+		});
+		expect(result).toEqual({ text: "[1]", color: RED, fontVariantPosition: "normal" });
 	});
 
 	test("a counter style the author redefines numbers the call and the note", async ({ page }) => {

@@ -8,7 +8,6 @@ import {
 	rewriteSiblingSelectors,
 	siblingSelectorToken,
 	toPx,
-	walkRules,
 } from "@pagedjs/fragmentainers/styles.js";
 import { breakBeforeBox, flowBoundaries } from "./footnoteBoundaries.js";
 import { FootnoteCounterEvaluator, operatesOnFootnote } from "./footnoteCounters.js";
@@ -18,7 +17,6 @@ import {
 	MARKER,
 	RULES,
 	addTokens,
-	callToken,
 	composedScope,
 	dependsOnPosition,
 	distinguishNested,
@@ -50,10 +48,6 @@ const AREA = "data-footnote-area";
 const DISPLAY_ATTRIBUTE = "data-footnote-display";
 // The link from a composed call to its note.
 const LINK = "data-footnote-link";
-// A call that a layered author rule gives one of CALL_PROPERTIES.
-const LAYERED_CALL = "data-footnote-layered-call";
-// What the default rules set on a call's number.
-const CALL_PROPERTIES = ["content", "font-size", "font-variant-position", "line-height", "vertical-align"];
 // A composed note whose marker text is held in MARKER_TEXT.
 const RESOLVED_MARKER = "data-footnote-resolved-marker";
 const MARKER_TEXT = "--paged-footnote-marker-text";
@@ -256,13 +250,6 @@ export class Footnote extends LayoutHandler {
 	static rules = footnoteRules;
 
 	#footnoteMap = new Map();
-	/**
-	 * The tokens of layered `::footnote-call` rules that set one of
-	 * CALL_PROPERTIES; "" for one that styles every call.
-	 *
-	 * @type {Set<string>}
-	 */
-	#layeredTokens = new Set();
 	// The number the next nested rule's tokens get.
 	#nestedCount = 0;
 	/** @type {Set<string>} The counter styles the author defines. */
@@ -347,15 +334,11 @@ export class Footnote extends LayoutHandler {
 	 * Collect the float rules, whose selectors name the notes, every style
 	 * rule for #matchNotes, and the root's `--footnote-max-height`.
 	 *
-	 * @param {{ rule: CSSStyleRule|CSSPageRule, wrappers: string[] }} input -
-	 *   One rule of the walk and its grouping rule preambles.
+	 * @param {{ rule: CSSStyleRule|CSSPageRule }} input - One rule of the walk.
 	 * @returns {void}
 	 */
-	matchRule({ rule, wrappers = [] }) {
-		if (rule instanceof CSSStyleRule) {
-			this.#readLayeredCalls(rule, wrappers);
-			this.#numberNestedRules(rule.cssRules, wrappers);
-		}
+	matchRule({ rule }) {
+		if (rule instanceof CSSStyleRule) this.#numberNestedRules(rule.cssRules);
 		if (rule.style.getPropertyValue(FLOAT).trim() === "footnote") {
 			this.#footnoteSelectors.push(rule.selectorText);
 			this.#floatRules.push(rule);
@@ -391,24 +374,6 @@ export class Footnote extends LayoutHandler {
 		for (const rule of this.#defaultSheet.cssRules) {
 			rules.push(rule.cssText);
 		}
-		// The number is an element, which a `*` rule matches and a layered
-		// default loses to. A copy outside the layer still loses to the
-		// author's call rules, unless those are in a layer themselves.
-		walkRules(this.#defaultSheet.cssRules, (rule, wrappers) => {
-			if (rule.selectorText !== `[${CALL}]::after`) return;
-			const text = `:where([${CALL}]:not([${LAYERED_CALL}])) > frag-pseudo { ${rule.style.cssText} }`;
-			rules.push(wrappers.filter((wrapper) => !wrapper.startsWith("@layer"))
-				.reduceRight((css, wrapper) => `${wrapper} { ${css} }`, text));
-		});
-	}
-
-	#readLayeredCalls(rule, wrappers) {
-		if (!wrappers.some((wrapper) => wrapper.startsWith("@layer"))) return;
-		if (!CALL_PROPERTIES.some((property) => rule.style.getPropertyValue(property))) return;
-		for (const { subject } of parseSiblingSelectors(rule.selectorText)) {
-			const token = callToken(subject);
-			if (token !== null) this.#layeredTokens.add(token);
-		}
 	}
 
 	/**
@@ -416,20 +381,12 @@ export class Footnote extends LayoutHandler {
 	 * the call rules among them once this walk is over.
 	 *
 	 * @param {CSSRuleList} rules
-	 * @param {string[]} wrappers - Grouping rule preambles, outermost first.
 	 * @returns {void}
 	 */
-	#numberNestedRules(rules, wrappers) {
+	#numberNestedRules(rules) {
 		for (const rule of rules) {
-			if (!(rule instanceof CSSStyleRule)) {
-				if (!rule.cssRules) continue;
-				const preamble = rule.cssText.slice(0, rule.cssText.indexOf("{")).trim();
-				this.#numberNestedRules(rule.cssRules, [...wrappers, preamble]);
-				continue;
-			}
-			this.#numberTokens(rule);
-			this.#readLayeredCalls(rule, wrappers);
-			this.#numberNestedRules(rule.cssRules, wrappers);
+			if (rule instanceof CSSStyleRule) this.#numberTokens(rule);
+			if (rule.cssRules) this.#numberNestedRules(rule.cssRules);
 		}
 	}
 
@@ -518,9 +475,6 @@ export class Footnote extends LayoutHandler {
 			call.setAttribute(CALL, id);
 			addTokens(call, RULES, stamp.call.rules);
 			addTokens(call, SIBLING_RULES, stamp.call.siblingRules);
-			if (this.#layeredTokens.has("") || !this.#layeredTokens.isDisjointFrom(stamp.call.rules)) {
-				call.setAttribute(LAYERED_CALL, "");
-			}
 			element.parentNode.insertBefore(call, element);
 
 			addTokens(element, RULES, stamp.note.rules);

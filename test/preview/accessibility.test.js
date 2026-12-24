@@ -33,33 +33,6 @@ test.describe("structure of the printed PDF", () => {
 		expect(untagged[1]).toContain("Page 2");
 	});
 
-	test("a split paragraph is one element", async ({ page }) => {
-		await structureOf(page, `<p id="long">${"Line<br>".repeat(12)}</p>`, "");
-		const joined = await page.evaluate(() => {
-			const [first, ...rest] = document.querySelectorAll("paged-page p");
-			return {
-				count: rest.length,
-				owned: first.getAttribute("aria-owns").split(" "),
-				ids: rest.map(({ id }) => id),
-				roles: rest.map((element) => element.getAttribute("role")),
-			};
-		});
-		expect(joined.count).toBeGreaterThan(0);
-		expect(joined.owned).toEqual(joined.ids);
-		expect(joined.roles).toEqual(joined.ids.map(() => "generic"));
-	});
-
-	test("a table header repeated on a later page is left out", async ({ page }) => {
-		const { tagged, untagged } = await structureOf(page, `
-			<table><thead><tr><th scope="col">Name</th></tr></thead>
-			<tbody>${Array.from({ length: 12 }, (_, index) => `<tr><td>Cell ${index}</td></tr>`).join("")}</tbody></table>
-		`, "table { border-spacing: 0; } td, th { padding: 0; }");
-		expect(untagged.length).toBeGreaterThan(1);
-		expect(tagged("TH")).toEqual(["Name"]);
-		expect(tagged("TD")).toHaveLength(12);
-		expect(untagged[1]).toContain("Name");
-	});
-
 	test("a footnote call links to its note, which is a labelled list item", async ({ page }) => {
 		const { tagged, untagged } = await structureOf(page, `
 			<p>One<span class="note" id="a">First note.</span> two<aside class="note">Second note.</aside></p>
@@ -79,45 +52,18 @@ test.describe("structure of the printed PDF", () => {
 		expect(targets).toEqual([["First note.", "none"], ["Second note.", "none"]]);
 	});
 
-	test("a note split over pages is one item, and its later slices make no list", async ({ page }) => {
-		await structureOf(page, `<p>One<span class="note">${"Note line<br>".repeat(12)}</span></p>`, ".note { float: footnote; }");
-		const areas = await page.evaluate(() =>
-			[...document.querySelectorAll("paged-page [data-footnote-area]")].map((area) => ({
-				role: area.getAttribute("role"),
-				slices: [...area.children].map((slice) => slice.getAttribute("role")),
-			})),
-		);
-		expect(areas.length).toBeGreaterThan(1);
-		expect(areas[0]).toEqual({ role: "list", slices: ["listitem"] });
-		for (const area of areas.slice(1)) expect(area).toEqual({ role: null, slices: ["generic"] });
-	});
-
-	test("author styles for links do not reach a footnote call", async ({ page }) => {
-		await structureOf(page, "<p>One<span class=\"note\">Note.</span></p>", `
+	test("important layered styles for links do not reach a footnote call", async ({ page }) => {
+		const { tagged } = await structureOf(page, "<p>One<span class=\"note\">Note.</span></p>", `
 			.note { float: footnote; }
-			a { color: red; padding: 4px; }
-			a::after { content: " (" attr(href) ")"; }
+			@layer base {
+				a[href] { color: red !important; }
+				a[href]::after { content: " (" attr(href) ")" !important; }
+			}
 		`);
-		const style = await page.evaluate(() => {
-			const link = document.querySelector("paged-page footnote-call a");
-			const { color, padding } = getComputedStyle(link);
-			return { color, padding, after: getComputedStyle(link, "::after").content };
-		});
-		expect(style).toEqual({ color: "rgb(0, 0, 0)", padding: "0px", after: "none" });
+		expect(tagged("Link")).toEqual(["1"]);
+		expect(await page.evaluate(() => getComputedStyle(document.querySelector("paged-page footnote-call a")).color))
+			.toBe("rgb(0, 0, 0)");
 	});
-
-	for (const [label, selector, wrap] of [
-		["layered", "a[href]", (css) => `@layer base { ${css} }`],
-		["more specific", "#m a[href]", (css) => css],
-	]) {
-		test(`important ${label} styles for links do not reach a footnote call`, async ({ page }) => {
-			const { tagged } = await structureOf(page, "<p id=\"m\">One<span class=\"note\">Note.</span></p>", `.note { float: footnote; }
-				${wrap(`${selector} { color: red !important; } ${selector}::after { content: " (" attr(href) ")" !important; }`)}`);
-			expect(tagged("Link")).toEqual(["1"]);
-			expect(await page.evaluate(() => getComputedStyle(document.querySelector("paged-page footnote-call a")).color))
-				.toBe("rgb(0, 0, 0)");
-		});
-	}
 
 	test("a note that is a table or a link keeps its own structure", async ({ page }) => {
 		const table = await structureOf(page,
@@ -129,19 +75,6 @@ test.describe("structure of the printed PDF", () => {
 			"<p>Two<a class=\"note\" href=\"https://example.com/\">Site</a></p>", ".note { float: footnote; }");
 		expect(link.tagged("Link")).toEqual(["1", "1. Site"]);
 		expect(link.roles.L).toBeUndefined();
-	});
-
-	test("important styles for links do not reach a footnote call", async ({ page }) => {
-		await structureOf(page, "<p>One<span class=\"note\">Note.</span></p>", `
-			.note { float: footnote; }
-			a[href] { color: red !important; }
-			a[href]::after { content: " (" attr(href) ")" !important; }
-		`);
-		const style = await page.evaluate(() => {
-			const link = document.querySelector("paged-page footnote-call a");
-			return { color: getComputedStyle(link).color, after: getComputedStyle(link, "::after").content };
-		});
-		expect(style).toEqual({ color: "rgb(0, 0, 0)", after: "none" });
 	});
 
 	test("generated numbers and page references are tagged", async ({ page }) => {

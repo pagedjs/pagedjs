@@ -119,15 +119,16 @@ test.describe("the footnote call is separate from the note", () => {
 			[...window.__footnoteCallPreview.querySelectorAll("[data-footnote-area] > .fn")].map((slice) => ({
 				id: slice.id,
 				role: slice.getAttribute("role"),
+				areaRole: slice.parentElement.getAttribute("role"),
 				owns: slice.getAttribute("aria-owns"),
 				first: slice.hasAttribute("data-footnote-marker"),
 				continues: slice.getAttribute("data-footnote-continuation"),
 			})),
 		);
 		expect(slices.length).toBeGreaterThan(1);
-		expect(slices[0]).toMatchObject({ id: "n1", role: "listitem", first: true, continues: null });
+		expect(slices[0]).toMatchObject({ id: "n1", role: "listitem", areaRole: "list", first: true, continues: null });
 		for (const [index, slice] of slices.slice(1).entries()) {
-			expect(slice).toMatchObject({ id: `n1~${index + 2}`, role: "generic", first: false, continues: "fn-0" });
+			expect(slice).toMatchObject({ id: `n1~${index + 2}`, role: "generic", areaRole: null, first: false, continues: "fn-0" });
 		}
 		expect(slices.map(({ owns }) => owns)).toEqual([...slices.slice(1).map(({ id }) => id), null]);
 	});

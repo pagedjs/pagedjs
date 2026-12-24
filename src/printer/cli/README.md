@@ -55,7 +55,7 @@ The `PAGED_CHROME` environment variable takes the same values. Use a recent Chro
 paged ./path/to/index.html -o result.pdf
 ```
 
-The input is a local `.html` or `.xhtml` file, or an `http:` or `https:` URL. Without `-o`, the PDF goes to stdout. Progress, warnings and errors always go to stderr, and a failed print exits with a nonzero code.
+The input is a local HTML or XHTML file, or an `http:` or `https:` URL. Without `-o`, the PDF goes to stdout. Progress, warnings and errors always go to stderr, and a failed print exits with a nonzero code.
 
 ```
 paged https://example.com/book.html > book.pdf

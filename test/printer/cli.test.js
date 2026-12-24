@@ -108,7 +108,6 @@ for (const [name, load] of [
 test("reports input errors with a nonzero exit code", async (t) => {
 	const cwd = await workspace(t, {
 		"empty.html": EMPTY,
-		"book.txt": "Text",
 		"bad.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p></body></html>",
 	});
 	const url = await serve(t, {});
@@ -116,7 +115,6 @@ test("reports input errors with a nonzero exit code", async (t) => {
 		[[], /Expected one input/],
 		[["empty.html", "other.html"], /Expected one input/],
 		[["missing.html"], /missing\.html/],
-		[["book.txt"], /must be an HTML or XHTML file/],
 		[["bad.xhtml"], /not well-formed XHTML/],
 		[["ftp://example.com/book.html"], /Unsupported input URL scheme ftp:/],
 		[[`${url}missing.html`], /HTTP 404/],

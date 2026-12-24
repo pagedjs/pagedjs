@@ -174,9 +174,7 @@ function parseURL(input) {
 async function inputURL(input) {
 	const url = parseURL(input) ?? pathToFileURL(resolve(input));
 	if (url.protocol === "file:") {
-		const path = fileURLToPath(url);
-		if (!/\.x?html$/i.test(path)) throw new Error("Input must be an HTML or XHTML file");
-		await access(path);
+		await access(url);
 	} else if (url.protocol !== "http:" && url.protocol !== "https:") {
 		throw new Error(`Unsupported input URL scheme ${url.protocol}`);
 	}

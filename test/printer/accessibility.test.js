@@ -76,6 +76,18 @@ test("warns about untagged text that is not page furniture", async (t) => {
 	assert.deepEqual(unreachable.map(({ id, artifact }) => ({ id, artifact })), [{ id: null, artifact: false }]);
 });
 
+test("leaves running headings out of the tags and the bookmarks", async (t) => {
+	const { pdf, warnings } = await print(t, `<!doctype html><html lang="en"><title>Book</title><style>
+		@page { size: 400px 300px; margin: 40px; @top-center { content: element(head); } }
+		.head { position: running(head); }
+		h2 { break-before: page; }
+	</style><h1 class="head">Running</h1><h1>Chapter</h1><h2>Section</h2></html>`, { pdfUA: true });
+	assert.deepEqual(warnings, []);
+	const { pages, outline: [chapter, ...others] } = await readStructure(pdf);
+	assert.deepEqual([chapter.title, chapter.items.map(({ title }) => title), others], ["Chapter", ["Section"], []]);
+	for (const { text } of pages) assert.equal(text.find(({ str }) => str === "Running").artifact, true);
+});
+
 test("marks counters, form fields and images in hidden content as artifacts", async (t) => {
 	const { pdf, warnings } = await print(t, document(`<p>Text</p>
 		<div aria-hidden="true"><p class="count">Hidden</p><select><option>Selected</option></select>
@@ -164,15 +176,8 @@ test("reports each accessibility problem once, with and without PDF/UA", async (
 			<img src="${PIXEL}" role="presentation"> <span aria-hidden="true"><img src="${PIXEL}"></span></p>
 		<h4>Deep</h4><h1 aria-hidden="true">Hidden</h1><h2>Next</h2><h4>Deeper</h4><h1>Last</h1><h2>Fine</h2>
 		<p style="break-before: page">Second page</p>`;
-	const scripts = {
-		"running.js": `Paged.Fragmenter.handlers.push(class extends Paged.LayoutHandler {
-			afterPage({ page }) {
-				page.insertAdjacentHTML("beforeend", "<span slot='top-center'>Running</span>");
-			}
-		});`,
-	};
-	const plain = await print(t, html, { scripts });
-	const declared = await print(t, html, { scripts, pdfUA: true });
+	const plain = await print(t, html);
+	const declared = await print(t, html, { pdfUA: true });
 
 	const expected = [
 		/^The document has no title$/,
@@ -180,12 +185,11 @@ test("reports each accessibility problem once, with and without PDF/UA", async (
 		/^Page 1 has images without an alt attribute: "data:image[^"]*"$/,
 		/^The headings start with h2 at "Start" on page 1$/,
 		/^The headings skip from h2 to h4 at "Deep" on page 1, and 1 more time$/,
-		/^Assistive technology reads page headers.*"Running" on page 1$/,
 	];
 	assert.equal(plain.warnings.length, expected.length, plain.warnings.join("\n"));
 	for (const [index, pattern] of expected.entries()) assert.match(plain.warnings[index], pattern);
 	assert.deepEqual(declared.warnings.slice(0, -1), plain.warnings);
-	assert.match(declared.warnings.at(-1), /^Left out the PDF\/UA identifier.*title, language, image.*heading.*headers/);
+	assert.match(declared.warnings.at(-1), /^Left out the PDF\/UA identifier.*title, language, image.*heading/);
 	assert.doesNotMatch((await readObjects(declared.pdf)).xmp, /<pdfuaid:/);
 	assert.equal((await readPDF(plain.pdf)).info.Language, null);
 });

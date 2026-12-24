@@ -105,12 +105,12 @@ function finishPages(pdf, pdfPages, pages, warn) {
 	const failures = new Set();
 	const alternatives = pages.some(({ graphics }) => graphics.length) ? readAlternatives(pdf) : new Map();
 	for (const [index, page] of pdfPages.entries()) {
-		const { media, trim, links, graphics, artifacts } = pages[index];
+		const { media, trim, links, graphics, furniture } = pages[index];
 		const box = page.getMediaBox();
-		const place = (item) => ({ ...item, rects: item.rects.map((rect) => toPageSpace(rect, media, box)) });
-		setTrimBox(page, toPageSpace(trim, media, box), box);
+		const place = (rect) => toPageSpace(rect, media, box);
+		setTrimBox(page, place(trim), box);
 
-		for (const target of describeLinks(pdf, page, links.map(place))) {
+		for (const target of describeLinks(pdf, page, links.map((link) => ({ ...link, rects: link.rects.map(place) })))) {
 			warn(`Page ${index + 1} has a link to ${target} without a description`);
 			failures.add("link descriptions");
 		}
@@ -122,7 +122,8 @@ function finishPages(pdf, pdfPages, pages, warn) {
 			failures.add("labelled graphics");
 		}
 
-		const { untagged, tagged, unread } = markArtifacts(pdf, page, artifacts.map(place), lost.map(place));
+		const { untagged, unread } = markArtifacts(pdf, page, furniture.map(place),
+			lost.flatMap(({ rects }) => rects.map(place)));
 		if (untagged.length) {
 			warn(`Page ${index + 1} has untagged text that assistive technology cannot read, in ${untagged.map(quote).join(", ")}`);
 			failures.add("untagged text");
@@ -130,11 +131,6 @@ function finishPages(pdf, pdfPages, pages, warn) {
 		if (unread) {
 			warn(`Page ${index + 1} may have untagged content, because its artifacts could not be marked: ${unread}`);
 			failures.add("unmarked artifacts");
-		}
-		if (tagged.length && !failures.has("page headers and footers")) {
-			warn("Assistive technology reads page headers or footers as part of the text, such as " +
-				`${quote(tagged[0])} on page ${index + 1}`);
-			failures.add("page headers and footers");
 		}
 	}
 	return failures;

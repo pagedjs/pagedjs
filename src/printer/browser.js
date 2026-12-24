@@ -25,12 +25,6 @@ const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:n
  */
 
 /**
- * @typedef {object} Artifact
- * @property {boolean} margin - Whether it is a margin box.
- * @property {Rect[]} rects
- */
-
-/**
  * @typedef {object} PageData
  * @property {{width: number, height: number}} media - Sheet size in points, bleed included.
  * @property {Rect} trim - Finished page inside the bleed.
@@ -41,8 +35,8 @@ const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:n
  *   inline SVG drawings that the document labels.
  * @property {string[]} images - Sources of the images that have no text alternative.
  * @property {Array<{level: number, text: string}>} headings
- * @property {Artifact[]} artifacts - Margin boxes and the elements that the
- *   document hides from assistive technology.
+ * @property {Rect[]} furniture - Margin boxes and the elements that are hidden
+ *   from assistive technology.
  */
 
 /**
@@ -86,8 +80,10 @@ function readMetadata() {
 	return metadata;
 }
 
-/** Set the roles that make Chromium write the tags that the document means. */
+/** Set the roles and states that make Chromium write the tags that the document means. */
 function setRoles() {
+	// Content in margin boxes, such as running headings, repeats on every page.
+	for (const element of document.querySelectorAll("paged-page > [slot]")) element.setAttribute("aria-hidden", "true");
 	for (const element of document.querySelectorAll(FOREIGN)) element.setAttribute("role", "mark");
 	// Chromium tags a figure like an image, which needs a text alternative.
 	for (const figure of document.querySelectorAll("figure:not([role], [aria-label], [aria-labelledby])")) {
@@ -167,7 +163,10 @@ function readPage(page, linkTexts) {
 			level: Number(heading.getAttribute("aria-level") ?? heading.localName[1]) || 2,
 			text: collapse(contentText(heading)),
 		})),
-		artifacts: readArtifacts(page, media),
+		furniture: paintedRects([
+			...Object.values(page.marginBoxes ?? {}).filter(Boolean),
+			...page.querySelectorAll(`:is(${HIDDEN}), :is(${HIDDEN}) *`),
+		], media),
 	};
 }
 
@@ -199,16 +198,6 @@ function readGraphics(page, media) {
 function graphicLabel(element) {
 	const title = Array.from(element.children).find((child) => child.matches("svg title"));
 	return labelText(element) || collapse(title?.textContent ?? "");
-}
-
-function readArtifacts(page, media) {
-	const boxes = Object.values(page.marginBoxes ?? {}).filter(Boolean);
-	const hidden = Array.from(page.contentArea?.querySelectorAll(HIDDEN) ?? [], (element) =>
-		[element, ...element.querySelectorAll("*")]);
-	return [
-		{ margin: true, rects: paintedRects(boxes, media) },
-		{ margin: false, rects: paintedRects(hidden.flat(), media) },
-	];
 }
 
 /**

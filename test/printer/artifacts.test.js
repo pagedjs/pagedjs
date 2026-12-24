@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { PDF, PdfDict, PdfName } from "@libpdf/core";
 import { markArtifacts } from "../../src/printer/pdf/artifacts.js";
 
-const HEADER = { margin: true, rects: [{ x: 0, y: 80, width: 100, height: 20 }] };
+const HEADER = { x: 0, y: 80, width: 100, height: 20 };
 const START = "/Artifact BMC\n";
 const END = "\nEMC";
 
@@ -13,7 +13,7 @@ const END = "\nEMC";
  * @param {string} content
  * @param {object} [options]
  * @param {Object<string, string>} [options.forms] - Form contents by resource name.
- * @param {object[]} [options.graphics] - Graphics to keep out of the artifacts.
+ * @param {object[]} [options.graphics] - Places of graphics to keep out of the artifacts.
  * @returns {Promise<{content: string, forms: Object<string, string>, report: object}>} Contents after saving.
  */
 async function mark(content, { forms = {}, graphics = [] } = {}) {
@@ -53,7 +53,7 @@ test("marks untagged graphics and page furniture but not tagged content", async 
 		`0 0 5 5 re W n q 1 0 0 rg 0 0 5 5 re f 1 0 m 2 2 l S Q /P <</MCID 0>> BDC 1 1 2 2 re f ${show("Text", 50)} EMC ${show("Header")}`);
 	assert.equal(content, `0 0 5 5 re W n q 1 0 0 rg ${START}0 0 5 5 re f 1 0 m 2 2 l S${END} Q ` +
 		`/P <</MCID 0>> BDC 1 1 2 2 re f ${show("Text", 50)} EMC ${START}${show("Header")}${END}`);
-	assert.deepEqual(report, { untagged: [], tagged: [], unread: null });
+	assert.deepEqual(report, { untagged: [], unread: null });
 });
 
 test("reports untagged text outside the page furniture and leaves it untagged", async () => {
@@ -65,7 +65,7 @@ test("reports untagged text outside the page furniture and leaves it untagged", 
 test("leaves labelled graphics untagged", async () => {
 	const chart = "q 1 0 0 1 40 40 cm 0 0 5 5 re f 1 1 m 2 2 l S Q";
 	const { content } = await mark(`0 0 5 5 re f ${chart} 0 0 5 5 re f`, {
-		graphics: [{ rects: [{ x: 40, y: 40, width: 10, height: 10 }] }],
+		graphics: [{ x: 40, y: 40, width: 10, height: 10 }],
 	});
 	assert.equal(content, `${START}0 0 5 5 re f${END} ${chart} ${START}0 0 5 5 re f${END}`);
 });

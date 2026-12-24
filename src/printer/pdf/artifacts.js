@@ -3,13 +3,12 @@ import { PdfName } from "@libpdf/core";
 import { multiply, readPieces } from "./content-stream.js";
 
 /** @import { PDF, PDFPage } from "@libpdf/core" */
-/** @import { Artifact, Rect } from "../browser.js" */
+/** @import { Rect } from "../browser.js" */
 
 /**
  * @typedef {object} ArtifactReport
  * @property {string[]} untagged - Untagged text that is not page furniture, each with the
  *   text beside it in the same font.
- * @property {string[]} tagged - Margin box text that Chromium tagged as content.
  * @property {string|null} unread - Why the page was left as it was.
  */
 
@@ -25,18 +24,16 @@ const TOLERANCE = 1;
  *
  * @param {PDF} pdf - Document to change.
  * @param {PDFPage} page
- * @param {Artifact[]} furniture - Page furniture in the page's coordinates.
- * @param {Array<{rects: Rect[]}>} [graphics] - Graphics that must not become artifacts.
+ * @param {Rect[]} furniture - Page furniture in the page's coordinates.
+ * @param {Rect[]} [graphics] - Places of graphics that must not become artifacts.
  * @returns {ArtifactReport}
  */
 export function markArtifacts(pdf, page, furniture, graphics = []) {
 	const resolve = (ref) => pdf.getObject(ref);
-	const furnitureRects = furniture.flatMap(textRects);
-	const marginRects = furniture.filter(({ margin }) => margin).flatMap(textRects);
-	const graphicRects = graphics.flatMap(({ rects }) => rects);
+	// Text that starts at the right edge of a rectangle is beside it.
+	const textRects = furniture.map((rect) => ({ ...rect, width: rect.width - 2 * TOLERANCE }));
 	const marked = new Map();
 	const untagged = new Set();
-	const tagged = new Set();
 	let spans = null;
 
 	function markStream(stream, resources, matrix) {
@@ -53,7 +50,7 @@ export function markArtifacts(pdf, page, furniture, graphics = []) {
 		};
 
 		for (const piece of readPieces(content, matrix)) {
-			const { type, start, end, origin } = piece;
+			const { type, start, end } = piece;
 			const form = type === "object" && !piece.tagged ? readForm(resources, piece.name) : null;
 			if (type !== "boundary" && !piece.tagged && !form && isArtifact(piece)) {
 				range ??= { start };
@@ -66,9 +63,8 @@ export function markArtifacts(pdf, page, furniture, graphics = []) {
 				markStream(form, form.getDict("Resources", resolve), own
 					? multiply(Array.from(own, ({ value }) => value), piece.matrix)
 					: piece.matrix);
-			} else if (type === "text" && origin) {
-				if (!piece.tagged) untagged.add(textAt(origin).span);
-				else if (within(origin, marginRects)) tagged.add(textAt(origin).span);
+			} else if (type === "text" && !piece.tagged) {
+				untagged.add(textAt(piece.origin).span);
 			}
 		}
 		endRange();
@@ -81,8 +77,8 @@ export function markArtifacts(pdf, page, furniture, graphics = []) {
 	}
 
 	function isArtifact({ type, origin, shown }) {
-		if (type !== "text") return !within(origin, graphicRects);
-		if (!origin || within(origin, furnitureRects)) return true;
+		if (type !== "text") return !within(origin, graphics);
+		if (!origin || within(origin, textRects)) return true;
 		// Chromium leaves the space between two form fields untagged.
 		return /^<(..|....)>$/.test(shown) && !textAt(origin).character.trim();
 	}
@@ -102,18 +98,13 @@ export function markArtifacts(pdf, page, furniture, graphics = []) {
 		markStream(page.dict.get("Contents", resolve), page.dict.getDict("Resources", resolve), [1, 0, 0, 1, 0, 0]);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
-		return { untagged: [], tagged: [], unread: error.message };
+		return { untagged: [], unread: error.message };
 	}
 	for (const [stream, content] of marked) {
 		stream.setData(deflateSync(Buffer.from(content, "latin1")));
 		stream.set("Filter", PdfName.of("FlateDecode"));
 	}
-	return { untagged: [...untagged], tagged: [...tagged], unread: null };
-}
-
-// Text that starts at the right edge of a rectangle is beside it.
-function textRects({ rects }) {
-	return rects.map((rect) => ({ ...rect, width: rect.width - 2 * TOLERANCE }));
+	return { untagged: [...untagged], unread: null };
 }
 
 function within([left, bottom], rects) {

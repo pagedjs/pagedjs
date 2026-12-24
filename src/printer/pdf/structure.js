@@ -80,15 +80,27 @@ export function readAlternatives(pdf) {
 	return alternatives;
 }
 
+/**
+ * @param {PDF} pdf
+ * @returns {Array<{level: number, element: PdfDict}>} The H1 to H6 tags in reading order.
+ */
+export function readHeadingTags(pdf) {
+	const resolve = (ref) => pdf.getObject(ref);
+	return Array.from(structureElements(pdf), (element) => ({
+		level: Number(element.getName("S", resolve).value.match(/^H([1-6])$/)?.[1]), element,
+	})).filter(({ level }) => level);
+}
+
+// Yields the elements in reading order.
 function* structureElements(pdf) {
 	const resolve = (ref) => pdf.getObject(ref);
 	const root = pdf.getCatalog().getDict("StructTreeRoot", resolve);
-	const pending = root ? children(root, resolve) : [];
+	const pending = root ? children(root, resolve).reverse() : [];
 	while (pending.length) {
 		const item = pending.pop();
 		if (!(item instanceof PdfDict) || !item.has("S")) continue;
 		yield item;
-		pending.push(...children(item, resolve));
+		pending.push(...children(item, resolve).reverse());
 	}
 }
 

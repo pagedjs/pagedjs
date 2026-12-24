@@ -29,6 +29,20 @@ export function restoreTitles(pdf, headings) {
 }
 
 /**
+ * @param {PDF} pdf
+ * @returns {Map<PdfDict, {title: string, page: string}>} The title of each
+ *   bookmark and the reference of its page, such as `2 0 R`, by its heading's tag.
+ */
+export function readBookmarks(pdf) {
+	const resolve = (ref) => pdf.getObject(ref);
+	const items = outlineItems(pdf.getCatalog().getDict("Outlines", resolve), resolve);
+	return new Map(Array.from(items, (item) => [item.getDict("SE", resolve), {
+		title: item.getString("Title", resolve).asString(),
+		page: item.getArray("Dest", resolve).at(0).toString(),
+	}]));
+}
+
+/**
  * @param {PdfDict} [parent] - The outline or one of its items.
  * @param {function(object): object} resolve
  * @returns {Generator<PdfDict>} The items under `parent` in document order.

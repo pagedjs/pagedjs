@@ -1,9 +1,9 @@
 import { PDF, PdfArray, PdfNumber } from "@libpdf/core";
 import { markArtifacts } from "./artifacts.js";
-import { restoreTitles } from "./bookmarks.js";
+import { readBookmarks, restoreTitles } from "./bookmarks.js";
 import { describeLinks } from "./links.js";
 import { setMetadata } from "./metadata.js";
-import { correctTags, readAlternatives } from "./structure.js";
+import { correctTags, readAlternatives, readHeadingTags } from "./structure.js";
 
 /** @import { PDFPage } from "@libpdf/core" */
 /** @import { PageData, Rect } from "../browser.js" */
@@ -31,6 +31,7 @@ export async function postprocess(bytes, { metadata, headings, pages }, { pdfUA 
 	const pdfPages = pdf.getPages();
 	restoreTitles(pdf, headings);
 	const failures = checkDocument(metadata, pages, warn);
+	for (const failure of checkHeadings(pdf, pdfPages, warn)) failures.add(failure);
 
 	if (pdfPages.length === pages.length) {
 		for (const failure of finishPages(pdf, pdfPages, pages, warn)) failures.add(failure);
@@ -73,19 +74,31 @@ function checkDocument(metadata, pages, warn) {
 		warn(`Page ${index + 1} has images without an alt attribute: ${images.map(quote).join(", ")}`);
 		failures.add("image descriptions");
 	}
+	return failures;
+}
 
-	// ISO 14289-1 §7.4.2
+/**
+ * Check the levels of the heading tags, ISO 14289-1 §7.4.2.
+ *
+ * @param {PDF} pdf - Document with its titles restored.
+ * @param {PDFPage[]} pdfPages
+ * @param {function(string): void} warn
+ * @returns {Set<string>} Parts of the document that do not conform to PDF/UA-1.
+ */
+function checkHeadings(pdf, pdfPages, warn) {
+	const failures = new Set();
+	const bookmarks = readBookmarks(pdf);
 	const skips = new Map();
 	let previous = 0;
-	for (const [index, { headings }] of pages.entries()) {
-		for (const { level, text } of headings) {
-			if (level > previous + 1) {
-				const skip = previous ? `The headings skip from h${previous} to h${level}` : `The headings start with h${level}`;
-				if (!skips.has(skip)) skips.set(skip, []);
-				skips.get(skip).push(`${quote(text)} on page ${index + 1}`);
-			}
-			previous = level;
+	for (const { level, element } of readHeadingTags(pdf)) {
+		if (level > previous + 1) {
+			const skip = previous ? `The headings skip from h${previous} to h${level}` : `The headings start with h${level}`;
+			const bookmark = bookmarks.get(element);
+			const page = pdfPages.findIndex(({ ref }) => ref.toString() === bookmark?.page) + 1;
+			if (!skips.has(skip)) skips.set(skip, []);
+			skips.get(skip).push(bookmark ? `${quote(bookmark.title)} on page ${page}` : "a heading without text");
 		}
+		previous = level;
 	}
 	for (const [skip, [place, ...others]] of skips) {
 		warn(`${skip} at ${place}${others.length ? `, and ${others.length} more ${others.length > 1 ? "times" : "time"}` : ""}`);

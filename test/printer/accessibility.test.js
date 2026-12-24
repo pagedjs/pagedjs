@@ -172,7 +172,7 @@ test("declares PDF/UA conformance only on request", async (t) => {
 
 test("reports each accessibility problem once, with and without PDF/UA", async (t) => {
 	const html = `<!doctype html><style>@page { size: 400px 300px; }</style>
-		<h2>Start</h2><p><img src="${PIXEL}"> <img src="${PIXEL}" aria-label="Pixel"> <img src="${PIXEL}" title="Pixel">
+		<h1 style="position: absolute; width: 1px; height: 1px; clip-path: inset(50%)">No tag</h1><h2>Start</h2><p><img src="${PIXEL}"> <img src="${PIXEL}" aria-label="Pixel"> <img src="${PIXEL}" title="Pixel">
 			<img src="${PIXEL}" role="presentation"> <span aria-hidden="true"><img src="${PIXEL}"></span></p>
 		<h4>Deep</h4><h1 aria-hidden="true">Hidden</h1><h2>Next</h2><h4>Deeper</h4><h1>Last</h1><h2>Fine</h2>
 		<p style="break-before: page">Second page</p>`;

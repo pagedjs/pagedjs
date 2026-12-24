@@ -12,7 +12,6 @@ const LINKS = "a[*|href]";
 const HIDDEN = "[aria-hidden='true'], img[alt=''], hr";
 // Chromium leaves some graphics out of the tags even when the document labels them.
 const GRAPHICS = "canvas, svg, svg [role='img'], svg [role='image'], svg [role^='graphics-']";
-const HEADINGS = ":is(h1, h2, h3, h4, h5, h6):not([role]), [role='heading']";
 const UNLABELLED = "img:not([alt], [title], [role='none'], [role='presentation'])";
 // Chromium drops the language of these when they have no role.
 const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:not([role])";
@@ -35,7 +34,6 @@ const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:n
  * @property {Array<{text: string, rects: Rect[]}>} graphics - Canvases and
  *   inline SVG drawings that the document labels.
  * @property {string[]} images - Sources of the images that have no text alternative.
- * @property {Array<{level: number, text: string}>} headings
  * @property {Rect[]} furniture - Margin boxes and the elements that are hidden
  *   from assistive technology.
  */
@@ -158,28 +156,14 @@ function readPage(page, linkTexts) {
 		trim: toPoints(trim, media),
 		links,
 		graphics: readGraphics(page, media),
-		images: readable(page, UNLABELLED, media).filter((image) => !labelText(image))
+		images: Array.from(page.contentArea?.querySelectorAll(UNLABELLED) ?? [])
+			.filter((image) => !image.closest(HIDDEN) && !labelText(image) && paintedRects([image], media).length)
 			.map((image) => image.getAttribute("src") ?? image.currentSrc),
-		headings: readable(page, HEADINGS, media).map((heading) => ({
-			level: Number(heading.getAttribute("aria-level") ?? heading.localName[1]) || 2,
-			text: collapse(contentText(heading)),
-		})),
 		furniture: paintedRects([
 			...Object.values(page.marginBoxes ?? {}).filter(Boolean),
 			...page.querySelectorAll(`:is(${HIDDEN}), :is(${HIDDEN}) *`),
 		], media),
 	};
-}
-
-/**
- * @param {HTMLElement} page - A `<paged-page>`.
- * @param {string} selector
- * @param {DOMRect} media - Sheet that clips the elements.
- * @returns {Element[]} Matching elements that paint and that assistive technology can read.
- */
-function readable(page, selector, media) {
-	return Array.from(page.contentArea?.querySelectorAll(selector) ?? []).filter((element) =>
-		!element.closest(HIDDEN) && paintedRects([element], media).length);
 }
 
 function readGraphics(page, media) {

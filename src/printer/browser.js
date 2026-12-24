@@ -1,7 +1,7 @@
 import { PagedPreview } from "../index.js";
 import { readHeadings } from "./headings.js";
 
-export { Fragmenter, LayoutHandler, PageLayout, PagedPreview, PrintStyleSheet } from "../index.js";
+export * from "../index.js";
 
 // CSS defines 96 pixels and 72 points to the inch.
 const POINTS_PER_PIXEL = 72 / 96;

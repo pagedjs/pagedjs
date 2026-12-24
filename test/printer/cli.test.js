@@ -241,8 +241,11 @@ test("adds repeated styles after the document's own", async (t) => {
 test("runs additional scripts before the only render", async (t) => {
 	const cwd = await workspace(t, {
 		"book.html": BOOK,
-		"handler.js": `Paged.Fragmenter.handlers.push(class extends Paged.LayoutHandler {
-			init() { console.warn("handler started"); }
+		"handler.js": `Paged.Fragmenter.handlers.push(class extends Paged.Footnote {
+			init(context) {
+				super.init(context);
+				console.warn("handler started");
+			}
 			afterPage({ page }) {
 				const header = document.createElement("span");
 				header.slot = "top-center";

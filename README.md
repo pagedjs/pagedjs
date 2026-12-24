@@ -130,6 +130,8 @@ class MyHandler extends LayoutHandler {
 	afterRender({ element, fragment }) {}
 	// After PagedPreview builds a <paged-page>
 	afterPage({ page, fragmentainer }) {}
+	// Once every page is finished
+	afterRendered({ pages, flow }) {}
 	// Undo prepareContent changes when restoring source
 	restoreContent({ content }) {}
 	// When the flow is destroyed

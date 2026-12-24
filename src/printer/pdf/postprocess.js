@@ -23,7 +23,7 @@ PdfNumber.prototype.toBytes = function (writer) {
  * @param {Uint8Array} bytes - PDF from Chromium.
  * @param {object} data
  * @param {Object<string, string>} data.metadata - HTML metadata by lowercase name.
- * @param {string[]} data.headings - Texts from `readHeadings()`.
+ * @param {Array<{painted: string, title: string}>} data.headings - Texts from `readHeadings()`.
  * @param {PageData[]} data.pages - One entry for each rendered sheet.
  * @param {object} [options]
  * @param {boolean} [options.pdfUA] - Whether to declare conformance with

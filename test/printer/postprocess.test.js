@@ -10,20 +10,22 @@ const SAMPLES = fileURLToPath(new URL("./samples/", import.meta.url));
 // Chromium rounds the page size to whole device pixels of 0.24pt.
 const ROUNDING = 0.13;
 
-test("keeps the spaces of a heading in its bookmark where its lines break", async (t) => {
+test("restores the spaces of a heading in its bookmark and leaves out footnote numbers", async (t) => {
 	const readOriginal = chromiumPDF(t);
 	const { pdf } = await print(t, `<!doctype html><style>
 		@page { size: 300px 600px; margin: 30px; }
 		body { font: 16px/20px Arial, sans-serif; }
 		h1, h2 { font-size: 24px; }
 		h2 { counter-increment: c; text-transform: uppercase; }
+		.note { float: footnote; }
 		h2::before { display: block; content: "Part " counter(c); }
 	</style>
 	<h1 aria-hidden="true">A headingthat wraps on to several lines</h1><h1 style="display: none">Not shown</h1>
 	<h1 aria-label="Label">A heading that wraps on to several lines</h1>
 	<h2>Große Straßen<br>und <em>lange</em> Wege in der Stadt</h2>
 	<h1>extra&shy;ordinarily incompre&shy;hensible charac&shy;terisation</h1>
-	<h1><img alt="Emblem" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9'/%3E%3C/svg%3E"> of the house of Orange</h1>`);
+	<h1><img alt="Emblem" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9'/%3E%3C/svg%3E"> of the house of Orange</h1>
+	<h1>A title<span class="note">Its note.</span> and more</h1>`);
 	const titles = ({ outline }) => outline.flatMap((item) => [item.title, ...titles({ outline: item.items })]);
 
 	assert.ok(titles(await readStructure(await readOriginal()))[0].includes("thatwraps"));
@@ -32,6 +34,7 @@ test("keeps the spaces of a heading in its bookmark where its lines break", asyn
 		"PART 1 GROSSE STRASSEN UND LANGE WEGE IN DER STADT",
 		"extraordinarily incomprehensible characterisation",
 		"Emblem of the house of Orange",
+		"A title and more",
 	]);
 });
 

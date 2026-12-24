@@ -7,12 +7,12 @@ const BREAKS = /[\s\u00AD\u2010-]/g;
 
 /**
  * Restore the spaces that Chromium drops from a bookmark where its heading
- * breaks into lines, and take out the hyphens that it adds there. A bookmark
- * that matches no heading, such as one whose heading continues on another page,
- * keeps its title.
+ * breaks into lines, and take out the hyphens that it adds there and the
+ * numbers of footnotes. A bookmark that matches no heading, such as one whose
+ * heading continues on another page, keeps its title.
  *
  * @param {PDF} pdf - Document to change.
- * @param {string[]} headings - Texts from `readHeadings()`.
+ * @param {Array<{painted: string, title: string}>} headings - Texts from `readHeadings()`.
  * @returns {void}
  */
 export function restoreTitles(pdf, headings) {
@@ -20,10 +20,10 @@ export function restoreTitles(pdf, headings) {
 	const remaining = [...headings];
 	for (const item of outlineItems(pdf.getCatalog().getDict("Outlines", resolve), resolve)) {
 		const title = item.getString("Title", resolve)?.asString() ?? "";
-		const index = remaining.findIndex((text) => text.replace(BREAKS, "") === title.replace(BREAKS, ""));
+		const index = remaining.findIndex(({ painted }) => painted.replace(BREAKS, "") === title.replace(BREAKS, ""));
 		if (index < 0) continue;
-		const [text] = remaining.splice(index, 1);
-		const restored = text.replaceAll("\u00AD", "");
+		const [heading] = remaining.splice(index, 1);
+		const restored = heading.title.replaceAll("\u00AD", "");
 		if (restored !== title) item.set("Title", PdfString.fromString(restored));
 	}
 }

@@ -43,7 +43,7 @@ const FOREIGN = ":is(span, i, b, u, small, kbd, samp, var, q, cite, bdi)[lang]:n
  * `window.PagedConfig` can supply `before` and `after` callbacks and the
  * `settings` for `PagedPreview`.
  *
- * @returns {Promise<{metadata: Object<string, string>, headings: string[], pages: PageData[]}>}
+ * @returns {Promise<{metadata: Object<string, string>, headings: Array<{painted: string, title: string}>, pages: PageData[]}>}
  *   `metadata` holds the document's title, `lang` and named meta tags, keyed by
  *   lowercase name. `headings` comes from `readHeadings()`.
  */
@@ -81,8 +81,6 @@ function readMetadata() {
 
 /** Set the roles and states that make Chromium write the tags that the document means. */
 function setRoles() {
-	// Content in margin boxes, such as running headings, repeats on every page.
-	for (const element of document.querySelectorAll("paged-page > [slot]")) element.setAttribute("aria-hidden", "true");
 	for (const element of document.querySelectorAll(FOREIGN)) element.setAttribute("role", "mark");
 	// Chromium tags a figure like an image, which needs a text alternative.
 	for (const figure of document.querySelectorAll("figure:not([role], [aria-label], [aria-labelledby])")) {

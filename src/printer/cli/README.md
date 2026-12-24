@@ -105,7 +105,7 @@ Each PDF page is the size of the whole sheet, including any `bleed` from the `@p
 
 Every PDF is tagged. Chrome tags the headings, paragraphs, lists, tables, images and links, and the command finishes the PDF:
 
-- Backgrounds, borders, printer's marks, repeated table headers and the generated text of margin boxes become artifacts, which assistive technology skips. So does content with `aria-hidden="true"` or an empty `alt`, and an inline `<svg>` without a label.
+- Backgrounds, borders, printer's marks, repeated table headers and everything in margin boxes, including `position: running()` elements, become artifacts, which assistive technology skips. So does content with `aria-hidden="true"` or an empty `alt`, the generated text of an `<hr>`, and an inline `<svg>` without a label. A heading in a margin box gets no bookmark.
 - Each link gets a description with its whole text, even where it wraps or continues on the next page. The text includes the `alt` of its images, and an `aria-labelledby` or `aria-label` replaces it.
 - The document's language is the `lang` of its `<body>` or `<html>` element.
 
@@ -113,18 +113,19 @@ Every print also checks the document, and warns about:
 
 - a missing title or language
 - images without an `alt` attribute
-- heading levels that skip, such as an `h3` after an `h1`, or that start below `h1`
+- heading levels that skip, such as an `h3` after an `h1`, or that start below `h1`. A heading that `clip-path` hides has no tag, so it does not count
 - text without a tag, such as `inert` content, frames and the value of a `<select>`
 - a labelled `<svg>` or `<canvas>` without a tag: an `<svg>` needs `role="img"`, and a canvas must be drawn in the `after` callback of `PagedConfig`
 - links without a description
-- page headers and footers that are tagged as content
+- links without a tag, in repeated table headers and margin boxes
 
 `--pdf-ua` adds the PDF/UA-1 identifier, which claims that the PDF is accessible. If any check failed, the command leaves the identifier out and says why. The checks cannot find every problem, so validate the PDF with a tool such as [veraPDF](https://verapdf.org), and check by hand that the reading order and the alternative text make sense.
 
 Current limits:
 
-- Elements in margin boxes, such as those with `position: running()`, are read as content on each page.
-- Footnote numbers have no tag, so a document with footnotes fails the check for text without one.
+- Links in repeated table headers and margin boxes stay clickable, but assistive technology cannot find them, so a document with them never gets the identifier.
+- Text without a tag that lies on top of hidden content, such as a watermark, is not reported.
+- Footnote numbers and the quotation marks of `<q>` have no tag, so a document with either fails the check for text without one.
 - Chrome decides most of the tags. It gives most ARIA roles, such as `doc-footnote`, no tag of their own.
 
 ### Custom handlers

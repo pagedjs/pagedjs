@@ -13,7 +13,11 @@
       "default": "./src/index.js"
     },
     "./polyfill.js": "./src/polyfill.js",
-    "./components.js": "./src/components.js"
+    "./components.js": "./src/components.js",
+    "./printer.js": "./src/printer/PagedPrinter.js"
+  },
+  "bin": {
+    "paged": "src/printer/cli/cli.js"
   },
   "dependencies": {
     "@pagedjs/css-transformer": "^0.1.2",
@@ -22,19 +26,23 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@libpdf/core": "0.5.4",
     "@playwright/test": "1.66.0",
+    "@puppeteer/browsers": "^3.3.3",
     "css-tree": "3.2.1",
     "eslint": "^10.0.0",
     "express": "^5.2.0",
     "globals": "^17.0.0",
     "pdfjs-dist": "^6.5.438",
     "serve": "^14.2.6",
-    "vite": "^6.4.0"
+    "vite": "^6.4.0",
+    "yauzl": "^3.4.0"
   },
   "scripts": {
-    "build": "vite build && vite build --mode polyfill",
+    "build": "vite build && vite build --mode polyfill && vite build --mode printer && vite build --mode pdf && vite build --mode chrome",
     "start": "vite",
     "test": "playwright test --config test/playwright.config.js",
+    "test:printer": "npm run build && node src/printer/cli/cli.js install && node --test \"test/printer/*.test.js\"",
     "specs": "npm run build && playwright test --config specs/playwright.config.js",
     "lint": "eslint src test specs",
     "docker-build": "docker build -t pagedmedia/pagedjs .",
@@ -49,5 +57,8 @@
   "files": [
     "dist",
     "src"
-  ]
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  }
 }

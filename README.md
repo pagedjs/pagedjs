@@ -62,6 +62,20 @@ Set `auto: false` in `PagedConfig` to disable automatic rendering and call
 `window.PagedPolyfill.preview()` manually. Full options are documented in
 [`src/polyfill.js`](src/polyfill.js).
 
+## Command line
+
+Print an HTML file or URL to a tagged PDF:
+
+```sh
+npx pagedjs@alpha book.html -o book.pdf
+```
+
+The first run downloads Chrome for Testing. Installing the package globally adds
+the same command as `paged`, and `paged install` downloads Chrome ahead of time.
+
+See [`src/printer/cli/README.md`](src/printer/cli/README.md) for its options, metadata, and
+accessibility support.
+
 ## Components
 
 Pages render with `<paged-document>` and `<paged-page>` web components, which
@@ -151,8 +165,9 @@ flows.
 ```sh
 npm install
 npm start      # dev server at http://localhost:9090/
-npm run build  # build dist/paged.js and dist/paged.polyfill.js
+npm run build  # build the library, polyfill and command into dist/
 npm test       # Playwright tests in test/
+npm run test:printer  # build and test PagedPrinter and the paged command
 npm run lint   # eslint src test specs
 npm run specs  # build and run the print specs
 

@@ -5,6 +5,8 @@ const PORT = Number(process.env.PAGED_TEST_PORT ?? 8989);
 export default defineConfig({
 	testDir: ".",
 	testMatch: "**/*.test.js",
+	// Run by `npm run test:printer`
+	testIgnore: "printer/**",
 	timeout: 15000,
 	globalTimeout: 600000,
 	workers: 8,

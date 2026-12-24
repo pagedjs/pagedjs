@@ -15,8 +15,10 @@ jobs:
       - run: docker build -t pagedmedia/pagedjs .
 
       # src/ has lint errors that predate the ESLint 10 config; lint the harness until they're fixed.
-      - run: docker run --rm pagedmedia/pagedjs npx eslint specs eslint.config.js vite.config.js
+      - run: docker run --rm pagedmedia/pagedjs npx eslint specs src/printer test/printer eslint.config.js vite.config.js
 
       - run: docker run --rm pagedmedia/pagedjs npm test
+
+      - run: docker run --rm --ipc=host pagedmedia/pagedjs npm run test:printer
 
       - run: docker run --rm pagedmedia/pagedjs npm run specs

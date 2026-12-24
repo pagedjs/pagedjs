@@ -21,6 +21,9 @@ export { MissingBrowserError } from "./chrome.js";
 
 const SCRIPT_PATH = fileURLToPath(new URL("../../dist/paged.printer.js", import.meta.url));
 
+// The polyfill's bundles in 0.x and 1.0, and its 1.0 source in a local or CDN copy of the package.
+const POLYFILLS = ["*/paged.polyfill.*", "*/pagedjs/src/polyfill.js*", "*/pagedjs@*/src/polyfill.js*"];
+
 /**
  * Render HTML to a tagged PDF in Chrome for Testing using Paged.js.
  *
@@ -93,12 +96,13 @@ export class PagedPrinter extends EventEmitter {
 		const page = await chrome.newPage();
 		page.on("warning", (message) => this.emit("warning", message));
 
-		await page.addInitScript(disableAutoPreview);
+		await page.block(POLYFILLS);
 		this.emit("loading", url.href);
 		await page.goto(url.href);
 		if (await page.evaluate(() => document.contentType === "application/xhtml+xml")) await reloadAsHTML(page);
-		if (await page.evaluate(() => Boolean(customElements.get("paged-page")))) {
-			throw new Error("The document already loads Paged.js. Remove its script to print it with paged.");
+		// Paged.js 1.0 defines the element, and a 0.x polyfill only the global.
+		if (await page.evaluate(() => Boolean(customElements.get("paged-page") || window.PagedPolyfill))) {
+			throw new Error("The document loads its own copy of Paged.js. Remove that script to print it with paged.");
 		}
 
 		await page.addScript({ path: SCRIPT_PATH });
@@ -117,21 +121,6 @@ export class PagedPrinter extends EventEmitter {
 		});
 		return { pdf, ...data };
 	}
-}
-
-/**
- * Keep a Paged.js polyfill in the document from rendering a preview first, while
- * leaving the document's other `PagedConfig` settings in place.
- */
-function disableAutoPreview() {
-	let config = { auto: false };
-	Object.defineProperty(window, "PagedConfig", {
-		configurable: true,
-		get: () => config,
-		set: (value) => {
-			config = Object.assign(value ?? {}, { auto: false });
-		},
-	});
 }
 
 /**

@@ -266,22 +266,26 @@ test("runs additional scripts before the only render", async (t) => {
 	assert.match(stderr, /after 3/);
 });
 
-test("disables automatic preview in the document and rejects a second copy of the components", async (t) => {
+test("prints with its own copy of Paged.js when the document loads one", async (t) => {
+	const polyfill = await readFile(new URL("../../dist/paged.polyfill.js", import.meta.url), "utf8");
+	const book = (script) => BOOK.replace("</head>", `<script>
+		window.PagedConfig = {
+			before: () => console.warn("before"),
+			after: (flow) => console.warn("after " + flow.fragments.length),
+		};
+	</script><script src="${script}"></script></head>`);
 	const cwd = await workspace(t, {
-		"config.html": BOOK.replace("</head>", `<script>
-			window.PagedConfig = { settings: {} };
-			console.warn("auto " + window.PagedConfig.auto);
-		</script></head>`),
-		"components.html": BOOK.replace("</head>", `<script>
-			customElements.define("paged-page", class extends HTMLElement {});
-		</script></head>`),
+		"book.html": book("paged.polyfill.js"),
+		"paged.polyfill.js": polyfill,
+		"renamed.html": book("bundle.js"),
+		"bundle.js": polyfill,
 	});
-	const config = await run(["config.html"], cwd);
-	assert.equal(config.code, 0, config.stderr);
-	assert.match(config.stderr, /auto false/);
-	assert.equal((await readPDF(config.stdout)).pages.length, 3);
+	const { code, stdout, stderr } = await run(["book.html"], cwd);
+	assert.equal(code, 0, stderr);
+	assert.deepEqual(stderr.match(/(?<=^Warning: )\w+( \d+)?/gm), ["before", "after 3"]);
+	assert.equal((await readPDF(stdout)).pages.length, 3);
 
-	const components = await run(["components.html"], cwd);
-	assert.notEqual(components.code, 0);
-	assert.match(components.stderr, /already loads Paged\.js/);
+	const renamed = await run(["renamed.html"], cwd);
+	assert.equal(renamed.code, 1);
+	assert.match(renamed.stderr, /loads its own copy of Paged\.js/);
 });

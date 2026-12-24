@@ -141,7 +141,7 @@ Paged.Fragmenter.handlers.push(class extends Paged.LayoutHandler {
 
 `window.PagedConfig` can also set `before` and `after` callbacks and the `settings` passed to `PagedPreview`. The command waits for a promise that either callback returns.
 
-Remove any Paged.js 1.0 script from the document itself, since the command loads its own copy.
+The document can keep its Paged.js polyfill script for previews in a browser. The command blocks that script and uses its own version, which loads after the document's scripts have run, so a document registers its handlers in `before`. A copy of Paged.js that the command does not recognize, such as one inside a bundle, stops the print with an error.
 
 ## Moving from pagedjs-cli
 

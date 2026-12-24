@@ -63,13 +63,13 @@ export class Page extends EventEmitter {
 	}
 
 	/**
-	 * Run a function in each document before the document's own scripts.
+	 * Refuse requests without a warning.
 	 *
-	 * @param {function(): void} script
+	 * @param {string[]} urls - Whole URLs, where `*` stands for any text.
 	 * @returns {Promise<void>}
 	 */
-	async addInitScript(script) {
-		await this.#session.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${script})()` });
+	async block(urls) {
+		await this.#session.send("Network.setBlockedURLs", { urls });
 	}
 
 	/**

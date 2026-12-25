@@ -624,6 +624,9 @@ export class Footnote extends LayoutHandler {
 				// of a match this handler does not relocate.
 			}
 			rule.style.removeProperty("display");
+			// WebKit: insertRule() detaches rule.style from the rule; styleMap
+			// still writes to it.
+			rule.styleMap?.delete("display");
 			this.#exempted.push({ rule, nested });
 		}
 	}
@@ -642,6 +645,7 @@ export class Footnote extends LayoutHandler {
 				rule.deleteRule(index);
 			}
 			rule.style.setProperty("display", "none");
+			rule.styleMap?.set("display", "none");
 		}
 		this.#exempted = [];
 	}

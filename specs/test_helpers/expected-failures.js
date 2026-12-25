@@ -3,19 +3,12 @@ import { fileURLToPath } from "node:url";
 
 const SPECS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const STRANDED_HEADING = "Bug: the Section 2 heading is left at the bottom of page 2, apart from the paragraph it should stay with.";
 const BREAK_BEFORE_FIRST_SECTION = "The first section's break-before: left leaves page 1 blank, so its content starts on page 2. v0.5 ignored that break.";
 const FIRST_OF_PAGE_GROUP = ":first matches only the first page of the document. v0.5 also matched the first page of each named page group.";
 
 // Why each assertion fails, by spec path and test title. Entries that start
 // with "Bug" are defects; the others are differences from v0.5.
 const EXPECTED_FAILURES = {
-	"breaks/break-after/break-after-avoid/breaks-after-avoid.spec.js": {
-		"page 3 should be Section 2": STRANDED_HEADING,
-	},
-	"breaks/break-before/break-before-avoid/breaks-before-avoid.spec.js": {
-		"page 3 should be Section 2": STRANDED_HEADING,
-	},
 	"breaks/break-before/break-before-left/break-before-left.spec.js": {
 		"should render 36 pages": BREAK_BEFORE_FIRST_SECTION,
 		"page 1 should be Section": BREAK_BEFORE_FIRST_SECTION,
@@ -65,10 +58,6 @@ const EXPECTED_FAILURES = {
 		"should have a named first page class on page 2": FIRST_OF_PAGE_GROUP,
 		"should have bottom center text on page 2": FIRST_OF_PAGE_GROUP,
 		"should have a named first page class on page 5": FIRST_OF_PAGE_GROUP,
-	},
-	"splits/lists/lists.spec.js": {
-		"should give the first list item on page 3 no list item style":
-			"Orphans and widows keep the three-line item whole, so page 3 starts with a new item and its bullet.",
 	},
 	"whitespaces/break-elements/break-elements.spec.js": {
 		"should include point 9 on page 1":

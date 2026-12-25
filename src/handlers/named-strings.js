@@ -48,7 +48,9 @@ const namedStringRules = [
  *
  * Source text is captured during measurement, before composition splits it
  * into page slices. Source markers identify assignments in the output;
- * continuation clones are excluded when selecting each page's values.
+ * continuation clones are excluded when selecting each page's values. An
+ * element with no box is missing from the output, so its assignment goes to
+ * the page whose break tokens enclose its source position.
  *
  * Values are published as `--paged-string-<name>-<keyword>` on the composed
  * fragmentainer, which `<paged-page>` mirrors onto its host so the cascade
@@ -65,6 +67,8 @@ export class NamedStrings extends LayoutHandler {
 	#counter = 0;
 	/** @type {Map<Element, string|null>} Marked elements and any author value. */
 	#marked = new Map();
+	/** @type {Array<import("@pagedjs/fragmentainers/fragmentation.js").BreakToken|null>} Token each page resumes from. */
+	#breakTokens = [];
 
 	matchRule({ rule }) {
 		if (!rule.style.getPropertyValue(STRING_SET).trim()) return;
@@ -103,17 +107,19 @@ export class NamedStrings extends LayoutHandler {
 			if (!record) continue;
 			const declared = getComputedStyle(element).getPropertyValue(STRING_SET);
 			record.values = this.#evaluate(declared, element);
+			record.hidden = isHidden(element);
 			for (const name of record.values.keys()) this.#names.add(name);
 		}
 	}
 
-	afterRender({ element }) {
+	afterRender({ element, fragment }) {
 		if (!element?.style) return;
 
 		const index = element.fragmentIndex ?? 0;
 		const entry = this.#entries[index] ?? new Map();
 		const exit = new Map(entry);
-		const found = this.#collect(element);
+		const breakToken = fragment?.breakToken ?? null;
+		const found = this.#collect(element, this.#hiddenBetween(this.#breakTokens[index], breakToken));
 
 		for (const name of this.#names) {
 			const { values = [], opens = false } = found.get(name) ?? {};
@@ -129,6 +135,7 @@ export class NamedStrings extends LayoutHandler {
 		}
 
 		this.#entries[index + 1] = exit;
+		this.#breakTokens[index + 1] = breakToken;
 	}
 
 	restoreContent() {
@@ -140,15 +147,41 @@ export class NamedStrings extends LayoutHandler {
 	}
 
 	/**
+	 * The hidden elements whose source position falls on one page.
+	 *
+	 * @param {import("@pagedjs/fragmentainers/fragmentation.js").BreakToken|null} [from] - Token the page resumes from.
+	 * @param {import("@pagedjs/fragmentainers/fragmentation.js").BreakToken|null} to - Token the page ends with.
+	 * @returns {Element[]}
+	 */
+	#hiddenBetween(from, to) {
+		const hidden = [...this.#occurrences.values()].filter((record) => record.hidden);
+		if (hidden.length === 0) return [];
+		const { sourceOrder } = this.context;
+		const start = sourceOrder.boundary(from);
+		const end = sourceOrder.boundary(to);
+		return hidden
+			.map(({ element }) => element)
+			.filter((element) => (!start || start.isAtOrAfter(element)) && !end?.isAtOrAfter(element));
+	}
+
+	/**
 	 * The assignments this fragmentainer makes, per name, in document order.
+	 * A hidden element is not in the container, so it never opens the page.
 	 *
 	 * @param {Element} container - the composed `<fragment-container>`
+	 * @param {Element[]} hidden - source elements that assign here without a clone
 	 * @returns {Map<string, { values: string[], opens: boolean }>}
 	 */
-	#collect(container) {
+	#collect(container, hidden) {
 		const found = new Map();
+		const assigning = [...container.querySelectorAll(`[${MARK}]`), ...hidden];
+		if (hidden.length > 0) {
+			const position = (node) =>
+				this.context.sourceOrder.position(this.#occurrences.get(node.getAttribute(MARK)).element);
+			assigning.sort((left, right) => position(left) - position(right));
+		}
 
-		for (const clone of container.querySelectorAll(`[${MARK}]`)) {
+		for (const clone of assigning) {
 			// Continuation clone: the assignment belongs to the page where the source starts.
 			if (clone.hasAttribute("data-split-from")) continue;
 			const record = this.#occurrences.get(clone.getAttribute(MARK));
@@ -265,6 +298,20 @@ function registerStringSet(view) {
 		// Registered by another copy of this module: keep that definition.
 		if (error.name !== "InvalidModificationError") throw error;
 	}
+}
+
+/**
+ * Whether an element generates no box because it, or an ancestor, has
+ * `display: none`.
+ *
+ * @param {Element} element - a connected element
+ * @returns {boolean}
+ */
+function isHidden(element) {
+	for (let node = element; node; node = node.parentElement) {
+		if (getComputedStyle(node).display === "none") return true;
+	}
+	return false;
 }
 
 const IDENTIFIER_CHAR = /[-\w\\\u0080-\uFFFF]/;

@@ -185,10 +185,11 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 */
 	#collectVariableStyles(rules) {
 		for (const rule of rules) {
-			const index = rule.style?.getPropertyValue(PAGE_INDEX_MARKER);
-			if (index) {
+			// Chromium returns "unset" for any custom property of a rule with `all: unset`.
+			const index = parseInt(rule.style?.getPropertyValue(PAGE_INDEX_MARKER), 10);
+			if (index >= 0) {
 				rule.style.removeProperty(PAGE_INDEX_MARKER);
-				this.#variableStyles.set(Number(index), rule.style);
+				this.#variableStyles.set(index, rule.style);
 			}
 			if (rule.cssRules) this.#collectVariableStyles(rule.cssRules);
 		}

@@ -496,7 +496,7 @@ test("keeps the notes it measures rendered in the page proxy, which is off scree
 		const preview = new window.Paged.PagedPreview();
 		let read = null;
 		preview.addEventListener("page", () => {
-			const proxy = document.querySelector("content-measure.footnotes")?.contentRoot.querySelector("paged-page");
+			const proxy = document.querySelector("content-measure[data-footnote-measurer]")?.contentRoot.querySelector("paged-page");
 			if (proxy) read ??= getComputedStyle(proxy).contentVisibility;
 		});
 		await preview.preview(html, [{ css }], document.body);
@@ -514,7 +514,7 @@ test("measures a fixed element's note, connected with the first segment, in sour
 		// the last segment.
 		class Read extends LayoutHandler {
 			afterLayout(input) {
-				const area = document.querySelector("content-measure.footnotes")?.contentRoot.querySelector("[data-footnote-area]");
+				const area = document.querySelector("content-measure[data-footnote-measurer]")?.contentRoot.querySelector("[data-footnote-area]");
 				if (area) measured = [...area.children].map((body) => body.textContent);
 				return super.afterLayout(input);
 			}

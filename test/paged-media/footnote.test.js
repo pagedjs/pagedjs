@@ -256,7 +256,7 @@ test.describe("footnotes", () => {
 				handler.beforeMeasure({ root: main.contentRoot, pass: 0, segment: 0 });
 				void main.offsetHeight;
 				handler.afterMeasure({ root: main.contentRoot, pass: 0, segment: 0 });
-				const body = document.querySelector("content-measure.footnotes").contentRoot.querySelector("#n");
+				const body = document.querySelector("content-measure[data-footnote-measurer]").contentRoot.querySelector("#n");
 				result.bodyWeight = getComputedStyle(body).fontWeight;
 				result.bodyDisplay = body.getAttribute("data-footnote-display");
 				handler.restoreContent({ content: main.contentRoot });

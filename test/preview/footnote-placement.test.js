@@ -266,6 +266,29 @@ test.describe("the footnote area beside the body's inline margins, borders and p
 		expect(result.pages.flatMap((entry) => entry.notes).map((note) => note.text).join(" ").replace(/\s+/g, " "))
 			.toBe(WRAPPING.repeat(2).trim());
 	});
+
+	test("a floated area does not take the width of a long word", async ({ page }) => {
+		const result = await render(page, `<p>Main<span class="fn">${"x".repeat(45)} ${WRAPPING}</span> tail.</p>`, `${SHEET}
+			body { margin: 0; }
+			@page { @footnote { float: left; } }
+		`);
+		expect(result.error).toBeNull();
+		const [area] = await areas(page);
+		expect(area.width).toBe(260);
+		expect(area.notes).toBe(area.content);
+	});
+
+	test("a rule for the author's own .footnotes does not reach the measured notes", async ({ page }) => {
+		const result = await render(page, `<p>Main<span class="fn">${WRAPPING}</span> tail.</p>`, `${SHEET}
+			body { margin: 0; }
+			.fn { font: inherit; }
+			.footnotes { font-size: 50%; }
+		`);
+		expect(result.error).toBeNull();
+		const [area] = await areas(page);
+		expect(area.clipped).toBe(0);
+		expect(area.notes).toBe(area.content);
+	});
 });
 
 test.describe("a call in one of several boxes that fragment side by side", () => {

@@ -76,7 +76,7 @@ export function space(availableInlineSize, cssInlineSize = null) {
  * @returns {NodeListOf<HTMLElement>}
  */
 export function footnoteMeasurers() {
-	return document.querySelectorAll("content-measure.footnotes");
+	return document.querySelectorAll("content-measure[data-footnote-measurer]");
 }
 
 /**

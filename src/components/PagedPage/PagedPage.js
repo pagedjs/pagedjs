@@ -147,6 +147,16 @@ export class PagedPage extends LitElement {
     }
 
     /*
+     * WebKit: with style containment, the host's counters do not reach its
+     * shadow root. Only WebKit supports this font keyword.
+     */
+    @supports (font: -apple-system-body) {
+      .sheet {
+        counter-set: page var(--paged-page) pages var(--paged-page-count);
+      }
+    }
+
+    /*
      * The var() fallbacks repeat the :host defaults on purpose: a page rule
      * such as @page :first { margin: revert } reaches --paged-margin-* as a
      * CSS-wide keyword, which overrides the :host default and leaves the
@@ -650,12 +660,12 @@ export class PagedPage extends LitElement {
 // Non-inherited: a per-page value inherited by every element would keep
 // Chromium from sharing computed styles across pages. No initial value, so
 // an unset --paged-page stays guaranteed-invalid and the :host counter-set
-// falls back to the increment.
+// falls back to the increment. Inherited in WebKit, where .sheet reads it.
 try {
 	CSS.registerProperty({
 		name: "--paged-page",
 		syntax: "*",
-		inherits: false,
+		inherits: CSS.supports("font", "-apple-system-body"),
 	});
 } catch (error) {
 	// Already registered in this realm: keep the existing definition.

@@ -196,11 +196,12 @@ export class PagedDocument extends LitElement {
 
 // Registered from script because Chrome ignores `@property` in shadow roots.
 // Non-inherited: an inherited total restyles every page each time it changes.
+// WebKit needs it inherited, for the counters PagedPage sets inside each page.
 try {
 	CSS.registerProperty({
 		name: "--paged-page-count",
 		syntax: "<integer>",
-		inherits: false,
+		inherits: CSS.supports("font", "-apple-system-body"),
 		initialValue: "0",
 	});
 } catch (error) {

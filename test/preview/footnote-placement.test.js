@@ -278,6 +278,23 @@ test.describe("the footnote area beside the body's inline margins, borders and p
 		expect(area.notes).toBe(area.content);
 	});
 
+	test("a word wider than the area shows past its side", async ({ page }) => {
+		// 36 characters of 7.2px overrun the 240px area into the page margin.
+		const result = await render(page, `<p>Main<span class="fn">${"x".repeat(36)}</span> tail.</p>`, `${SHEET}
+			body { margin: 0 10px; }
+			fragment-container { overflow: visible; }
+		`);
+		expect(result.error).toBeNull();
+		const painted = await page.evaluate(async () => {
+			// `content-visibility: auto` skips the page's content until a frame is drawn.
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			const area = document.querySelector("fragment-container [data-footnote-area]");
+			const { right, bottom } = area.getBoundingClientRect();
+			return area.contains(document.elementFromPoint(right + 5, bottom - 8));
+		});
+		expect(painted).toBe(true);
+	});
+
 	test("a rule for the author's own .footnotes does not reach the measured notes", async ({ page }) => {
 		const result = await render(page, `<p>Main<span class="fn">${WRAPPING}</span> tail.</p>`, `${SHEET}
 			body { margin: 0; }

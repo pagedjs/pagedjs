@@ -888,7 +888,7 @@ export class Footnote extends LayoutHandler {
 		const height = flowFragment.blockSize + (box.boxSizing === "border-box" ? box.paddingBorder : 0);
 		area.style.setProperty("height", `${height}px`);
 		if (box.continuationOnly) area.style.setProperty("max-height", "none", "important");
-		area.style.setProperty("overflow", "hidden");
+		area.style.setProperty("overflow", "visible clip");
 
 		const docFragment = flowFragment.build(flowInputBreakToken);
 		decorateForFootnoteArea(docFragment);

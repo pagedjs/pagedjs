@@ -32,6 +32,50 @@ test.describe("structure of the printed PDF", () => {
 		expect(untagged[1]).toContain("Page 2");
 	});
 
+	test("a footnote call links to its note, which is a labelled list item", async ({ page }) => {
+		const { tagged, untagged } = await structureOf(page, `
+			<p>One<span class="note" id="a">First note.</span> two<aside class="note">Second note.</aside></p>
+		`, ".note { float: footnote; }");
+		expect(tagged("Link")).toEqual(["1", "2"]);
+		expect(tagged("L")).toHaveLength(1);
+		expect(tagged("Lbl").map((text) => text.trim())).toEqual(["1.", "2."]);
+		expect(tagged("LI").map((text) => text.replace(/\s+/g, " "))).toEqual(["1. First note.", "2. Second note."]);
+		expect(untagged.join("").trim()).toBe("");
+
+		const targets = await page.evaluate(() =>
+			[...document.querySelectorAll("paged-page footnote-call a")].map((link) => {
+				const note = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+				return [note?.textContent, getComputedStyle(link).textDecorationLine];
+			}),
+		);
+		expect(targets).toEqual([["First note.", "none"], ["Second note.", "none"]]);
+	});
+
+	test("important layered styles for links do not reach a footnote call", async ({ page }) => {
+		const { tagged } = await structureOf(page, "<p>One<span class=\"note\">Note.</span></p>", `
+			.note { float: footnote; }
+			@layer base {
+				a[href] { color: red !important; }
+				a[href]::after { content: " (" attr(href) ")" !important; }
+			}
+		`);
+		expect(tagged("Link")).toEqual(["1"]);
+		expect(await page.evaluate(() => getComputedStyle(document.querySelector("paged-page footnote-call a")).color))
+			.toBe("rgb(0, 0, 0)");
+	});
+
+	test("a note that is a table or a link keeps its own structure", async ({ page }) => {
+		const table = await structureOf(page,
+			"<div>One<table class=\"note\"><tr><th>Key</th><td>Value</td></tr></table></div>", ".note { float: footnote; }");
+		expect(table.roles).toMatchObject({ Table: 1 });
+		expect(table.roles.L).toBeUndefined();
+		await page.evaluate(() => window.accessibilityPreview.destroy());
+		const link = await structureOf(page,
+			"<p>Two<a class=\"note\" href=\"https://example.com/\">Site</a></p>", ".note { float: footnote; }");
+		expect(link.tagged("Link")).toEqual(["1", "1. Site"]);
+		expect(link.roles.L).toBeUndefined();
+	});
+
 	test("page references are tagged", async ({ page }) => {
 		const { tagged, untagged } = await structureOf(page, `
 			<p><a href="#two">See</a></p>

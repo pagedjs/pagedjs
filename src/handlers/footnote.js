@@ -1,8 +1,8 @@
 import { LayoutHandler } from "@pagedjs/fragmentainers";
-import { markNativePseudo } from "@pagedjs/fragmentainers/handlers.js";
-import { FragmentFlow, findBreakBefore } from "@pagedjs/fragmentainers/fragmentation.js";
+import { FragmentFlow, findBreakBefore, findChildBreakToken, readCounterStyles } from "@pagedjs/fragmentainers/fragmentation.js";
 import { DOMLayoutNode } from "@pagedjs/fragmentainers/layout.js";
 import {
+	generatedText,
 	parseNumeric,
 	parseSiblingSelectors,
 	rewriteSiblingSelectors,
@@ -46,6 +46,8 @@ const SIBLING_RULES = "data-ref";
 const AREA = "data-footnote-area";
 const DISPLAY_ATTRIBUTE = "data-footnote-display";
 const MEASURER = "data-footnote-measurer";
+const LINK = "data-footnote-link";
+const MARKER_TEXT = "data-footnote-marker-text";
 const COUNTER_VALUE = "--paged-footnote-counter-value";
 
 /**
@@ -83,11 +85,30 @@ const FOOTNOTE_STYLES = `
 [${MARKER}]::marker {
   content: counter(footnote) ". ";
 }
+/* css-cascade-5 §6.1: an important declaration in the first layer beats the
+   author's, so the number keeps the call's style. */
+[${LINK}] {
+  all: unset !important;
+  cursor: pointer !important;
+}
+[${LINK}]:focus-visible {
+  outline: auto !important;
+}
+[${LINK}]::before,
+[${LINK}]::after {
+  content: none !important;
+}
+}
+/* Chromium leaves a counter() in a marker out of a tagged PDF. */
+[${MARKER_TEXT}]::marker {
+  content: attr(${MARKER_TEXT}) !important;
 }
 [${CONTINUATION}]::marker {
   content: "" !important;
 }
 `;
+
+const ITEM_TAGS = /^(?:span|div|p|aside|section|article|footer|small|li|em|i|b|strong|cite|q|.*-.*)$/;
 
 // The area's box before a fragmentainer's styles are read (#prepareFragmentainer).
 const EMPTY_AREA_BOX = { inlineSize: 0, blockInset: 0, paddingBorder: 0, boxSizing: "content-box" };
@@ -220,6 +241,9 @@ export class Footnote extends LayoutHandler {
 	static rules = footnoteRules;
 
 	#footnoteMap = new Map();
+	#nestedCount = 0;
+	/** @type {Set<string>} */
+	#counterStyles = new Set();
 	/** The map's entries in source order, which the measure area keeps. */
 	#entries = [];
 	/**
@@ -296,12 +320,14 @@ export class Footnote extends LayoutHandler {
 
 	/**
 	 * Collect the float rules, whose selectors name the notes, every style
-	 * rule for #matchNotes, and the root's `--footnote-max-height`.
+	 * rule for #matchNotes, and the root's `--footnote-max-height`. Nested
+	 * `::footnote-call` and `::footnote-marker` rules get their numbers.
 	 *
 	 * @param {{ rule: CSSStyleRule|CSSPageRule }} input - One rule of the walk.
 	 * @returns {void}
 	 */
 	matchRule({ rule }) {
+		if (rule instanceof CSSStyleRule) this.#numberNestedRules(rule.cssRules);
 		if (rule.style.getPropertyValue(FLOAT).trim() === "footnote") {
 			this.#footnoteSelectors.push(rule.selectorText);
 			this.#floatRules.push(rule);
@@ -339,6 +365,19 @@ export class Footnote extends LayoutHandler {
 		}
 	}
 
+	// Called from matchRule(): right after that walk, before prepareContent(),
+	// the engine copies nested `::footnote-call` rules.
+	#numberNestedRules(rules) {
+		for (const rule of rules) {
+			const original = rule.selectorText;
+			if (rule instanceof CSSStyleRule && distinguishNested(rule, this.#nestedCount)) {
+				this.#nestedCount++;
+				this.#rewritten.push({ rule, original, written: rule.selectorText });
+			}
+			if (rule.cssRules) this.#numberNestedRules(rule.cssRules);
+		}
+	}
+
 	/**
 	 * Replace each note in the source with a call, stamp the tokens that keep
 	 * the author's rules on the call and the relocated note, and decide
@@ -352,6 +391,7 @@ export class Footnote extends LayoutHandler {
 
 		if (this.#footnoteSelectors.length === 0) return;
 
+		this.#counterStyles = readCounterStyles(this.context.styles);
 		const notes = [];
 		const scope = composedScope(content);
 		try {
@@ -416,7 +456,6 @@ export class Footnote extends LayoutHandler {
 			call.setAttribute(CALL, id);
 			addTokens(call, RULES, stamp.call.rules);
 			addTokens(call, SIBLING_RULES, stamp.call.siblingRules);
-			markNativePseudo(call, "after");
 			element.parentNode.insertBefore(call, element);
 
 			addTokens(element, RULES, stamp.note.rules);
@@ -437,6 +476,8 @@ export class Footnote extends LayoutHandler {
 				hidden: null,
 				policy: "auto",
 				display: "block",
+				callContent: "normal",
+				markerContent: "normal",
 				authored,
 				// The counter directives last written on the call and the note.
 				counterStamp: null,
@@ -538,14 +579,6 @@ export class Footnote extends LayoutHandler {
 			note: { rules: new Set(), siblingRules: new Set() },
 		}]));
 		const relative = [];
-		// Numbered in the order of the walk: the same sheets give the same tokens.
-		let nested = 0;
-		const distinguish = (rule) => {
-			const original = rule.selectorText;
-			if (!distinguishNested(rule, nested)) return;
-			nested++;
-			this.#rewritten.push({ rule, original, written: rule.selectorText });
-		};
 		for (const rule of this.#styleRules) {
 			const branches = parseSiblingSelectors(rule.selectorText);
 			const followed = [];
@@ -575,7 +608,7 @@ export class Footnote extends LayoutHandler {
 			if (followed.length > 0) this.#appendSelectors(rule, followed);
 			// The rule walk stops at style rules, so nested rules are read here.
 			if (rule.cssRules?.length > 0) {
-				matchNestedRules(rule.cssRules, branches.map((branch) => branch.selector).join(", "), notes, stamps, scope, distinguish);
+				matchNestedRules(rule.cssRules, branches.map((branch) => branch.selector).join(", "), notes, stamps, scope);
 			}
 		}
 		return { stamps, relative };
@@ -895,7 +928,20 @@ export class Footnote extends LayoutHandler {
 		area.style.setProperty("overflow", "visible clip");
 
 		const docFragment = flowFragment.build(flowInputBreakToken);
-		decorateForFootnoteArea(docFragment);
+		const slices = decorateForFootnoteArea(docFragment);
+		for (const slice of slices) {
+			const entry = this.#footnoteMap.get(slice.getAttribute(MARKER) ?? slice.getAttribute(CONTINUATION));
+			if (!entry) continue;
+			this.#joinSlice(slice, entry, flowInputBreakToken);
+			if (!slice.hasAttribute(MARKER)) continue;
+			slice.id = this.#noteId(entry);
+			this.#showMarker(slice, entry);
+		}
+		const items = slices.filter((slice) => slice.getAttribute("role") !== "generic");
+		if (items.length > 0 && items.every((slice) => isItem(slice))) {
+			for (const item of items) item.setAttribute("role", "listitem");
+			area.setAttribute("role", "list");
+		}
 		area.appendChild(docFragment);
 
 		wrapper.style.setProperty("position", "relative");
@@ -1026,13 +1072,15 @@ export class Footnote extends LayoutHandler {
 	}
 
 	/**
-	 * Remember the value each call and note of a composed fragmentainer
-	 * shows, which is the one stamped when it was cloned.
+	 * Link the calls of a composed fragmentainer to their notes, and remember
+	 * the value each call and note shows, which is the one stamped when it was
+	 * cloned.
 	 *
 	 * @param {{ element: Element }} input - The fragment container.
 	 * @returns {void}
 	 */
 	afterRender({ element }) {
+		this.#numberCalls(element);
 		const shown = new Map();
 		for (const node of element.querySelectorAll(`${CALL_TAG}[${CALL}], [${MARKER}], [${CONTINUATION}]`)) {
 			const id = node.getAttribute(CALL) ?? node.getAttribute(MARKER) ?? node.getAttribute(CONTINUATION);
@@ -1056,13 +1104,65 @@ export class Footnote extends LayoutHandler {
 		for (const { container, shown } of this.#composed) {
 			// Swept in this task: every remaining target is still alive.
 			const element = container.deref();
+			let isRenumbered = false;
 			for (const [id, value] of shown) {
 				const settled = this.#values.get(id);
 				if (settled === undefined || settled === value) continue;
 				element.style.setProperty(valueProperty(id), String(settled));
 				shown.set(id, settled);
+				const note = element.querySelector(`[${MARKER}="${id}"]`);
+				if (note) this.#showMarker(note, this.#footnoteMap.get(id));
+				isRenumbered = true;
 			}
+			if (isRenumbered) this.#numberCalls(element);
 		}
+	}
+
+	#noteId(entry, number = 1) {
+		return this.context.cloneMap.names.get(entry.bodyElement, number);
+	}
+
+	// The engine joins the slices of elements that have a role of their own,
+	// which a `span` or `div` has not.
+	#joinSlice(slice, entry, breakToken) {
+		if (slice.hasAttribute("role") || slice.hasAttribute("aria-owns") || !isItem(slice)) return;
+		const token = findChildBreakToken(breakToken, entry.bodyNode);
+		const number = slice.hasAttribute(CONTINUATION) ? token.sequenceNumber + 2 : 1;
+		if (number > 1) {
+			slice.id = this.#noteId(entry, number);
+			slice.setAttribute("role", "generic");
+		}
+		if (slice.hasAttribute("data-split-to")) slice.setAttribute("aria-owns", this.#noteId(entry, number + 1));
+	}
+
+	// The number is written again because layout read it before its last pass,
+	// which can have changed the value without another layout.
+	#numberCalls(container) {
+		for (const number of container.querySelectorAll(`[${CALL}] > frag-pseudo`)) {
+			const entry = this.#footnoteMap.get(number.parentElement.getAttribute(CALL));
+			if (!entry) continue;
+			const text = this.#numberText(entry.callContent, entry);
+			if (text !== null && text !== number.textContent) {
+				number.textContent = text;
+				number.setAttribute("data-frag-text", "");
+			}
+			if (number.textContent === "" || number.firstElementChild || number.closest("a[href]")) continue;
+			const link = document.createElement("a");
+			link.setAttribute(LINK, "");
+			link.href = `#${encodeURIComponent(this.#noteId(entry))}`;
+			link.append(...number.childNodes);
+			number.append(link);
+		}
+	}
+
+	#numberText(content, { id }) {
+		const value = this.#values.get(id);
+		return generatedText(content, (name) => (name === "footnote" && value !== undefined ? [value] : null), this.#counterStyles);
+	}
+
+	#showMarker(note, entry) {
+		const text = this.#numberText(entry.markerContent, entry);
+		if (text !== null) note.setAttribute(MARKER_TEXT, text);
 	}
 
 	#sweepComposed() {
@@ -1244,6 +1344,9 @@ export class Footnote extends LayoutHandler {
 			if (entry.hidden) continue;
 			entry.policy = readFootnotePolicy(entry.bodyElement);
 			entry.display = readFootnoteDisplay(entry.bodyElement);
+			entry.markerContent = getComputedStyle(entry.bodyElement, "::marker").content;
+			const number = entry.callElement.querySelector(":scope > frag-pseudo");
+			if (number) entry.callContent = getComputedStyle(number, "::after").content;
 		}
 		return read;
 	}
@@ -1305,15 +1408,22 @@ export class Footnote extends LayoutHandler {
 	}
 }
 
+// `role="listitem"` would replace the role a table or a link has of its own.
+function isItem(slice) {
+	const role = slice.getAttribute("role");
+	return role ? role === "listitem" : ITEM_TAGS.test(slice.localName);
+}
+
 /**
  * Suppress repeated markers on continuation slices identified by the builder's
  * data-split-from attribute. Each slice names its call: the marker or
  * continuation attribute holds the call's data-footnote-call value.
  *
  * @param {DocumentFragment} root - The built slices of one page's notes.
- * @returns {void}
+ * @returns {Element[]} The slices.
  */
 function decorateForFootnoteArea(root) {
+	const slices = [];
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
 	let node = walker.nextNode();
 	while (node) {
@@ -1322,11 +1432,8 @@ function decorateForFootnoteArea(root) {
 			const display = node.getAttribute(DISPLAY_ATTRIBUTE);
 			const id = node.getAttribute(BODY);
 			node.removeAttribute(BODY);
-			if (isContinuation) {
-				node.removeAttribute(MARKER);
-				// The first slice is the note a fragment link or an id selector names.
-				node.removeAttribute("id");
-			}
+			if (isContinuation) node.removeAttribute(MARKER);
+			slices.push(node);
 			node.setAttribute(isContinuation ? CONTINUATION : MARKER, id);
 			node.style.setProperty(
 				"display",
@@ -1335,4 +1442,5 @@ function decorateForFootnoteArea(root) {
 		}
 		node = walker.nextNode();
 	}
+	return slices;
 }

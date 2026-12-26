@@ -265,56 +265,22 @@ test.describe("Footnotes in paged media (browser)", () => {
 			const element = [...layout.flow()][0];
 			document.body.appendChild(element);
 
-			// Generated counter text is absent from DOM text APIs: unequal-width
-			// symbols make the rendered values observable through layout.
-			const measurementStyle = document.createElement("style");
-			measurementStyle.textContent = `
-        @counter-style measured-footnotes {
-          system: numeric;
-          symbols: "00000000" "I" "IIII";
-        }
-        [data-footnote-call]::after {
-          content: counter(footnote, measured-footnotes) !important;
-          vertical-align: baseline !important;
-          font: 16px monospace !important;
-        }
-        [data-footnote-marker] {
-          font: 16px monospace !important;
-        }
-        [data-footnote-marker]::marker {
-          content: counter(footnote, measured-footnotes) !important;
-          font: 16px monospace !important;
-        }
-      `;
-			document.head.appendChild(measurementStyle);
-
-			const callWidths = [...element.querySelectorAll("[data-footnote-call]")].map(
-				(call) => call.getBoundingClientRect().width,
+			const calls = [...element.querySelectorAll("[data-footnote-call]")].map((call) => call.textContent);
+			const markers = [...element.querySelectorAll("[data-footnote-marker]")].map(
+				(body) => getComputedStyle(body, "::marker").content,
 			);
-			const bodyMarkerOffsets = [
-				...element.querySelectorAll("[data-footnote-marker]"),
-			].map((body) => {
-				// Inside markers offset the body's first glyph by their rendered width.
-				const range = document.createRange();
-				range.setStart(body.firstChild, 0);
-				range.setEnd(body.firstChild, 1);
-				return range.getBoundingClientRect().left - body.getBoundingClientRect().left;
-			});
 			const bodies = [...element.querySelectorAll("[data-footnote-marker]")].map(
 				(body) => body.textContent,
 			);
 
-			measurementStyle.remove();
 			element.remove();
 			layout.destroy();
-			return { callWidths, bodyMarkerOffsets, bodies };
+			return { calls, markers, bodies };
 		});
 
-		expect(result.callWidths).toHaveLength(2);
-		expect(result.bodyMarkerOffsets).toHaveLength(2);
+		expect(result.calls).toEqual(["1", "2"]);
+		expect(result.markers).toEqual(["\"1. \"", "\"2. \""]);
 		expect(result.bodies).toEqual(["First body", "Second body"]);
-		expect(result.bodyMarkerOffsets[0]).toBeCloseTo(result.callWidths[0], 3);
-		expect(result.bodyMarkerOffsets[1]).toBeCloseTo(result.callWidths[1], 3);
 	});
 
 	test("footnote reduces available content space causing page break", async ({ page }) => {

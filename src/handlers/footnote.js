@@ -45,6 +45,7 @@ const UNMATCHED = "data-footnote-unmatched";
 const SIBLING_RULES = "data-ref";
 const AREA = "data-footnote-area";
 const DISPLAY_ATTRIBUTE = "data-footnote-display";
+const MEASURER = "data-footnote-measurer";
 const COUNTER_VALUE = "--paged-footnote-counter-value";
 
 /**
@@ -891,7 +892,7 @@ export class Footnote extends LayoutHandler {
 		const height = flowFragment.blockSize + (box.boxSizing === "border-box" ? box.paddingBorder : 0);
 		area.style.setProperty("height", `${height}px`);
 		if (box.continuationOnly) area.style.setProperty("max-height", "none", "important");
-		area.style.setProperty("overflow", "hidden");
+		area.style.setProperty("overflow", "visible clip");
 
 		const docFragment = flowFragment.build(flowInputBreakToken);
 		decorateForFootnoteArea(docFragment);
@@ -1141,7 +1142,7 @@ export class Footnote extends LayoutHandler {
 	 */
 	#createMeasurer() {
 		const measurer = document.createElement("content-measure");
-		measurer.classList.add("footnotes");
+		measurer.setAttribute(MEASURER, "");
 		measurer.setupEmpty(this.context.styles);
 		const page = document.createElement("paged-page");
 		page.inject = false;
@@ -1168,6 +1169,9 @@ export class Footnote extends LayoutHandler {
 		area.setAttribute(AREA, "");
 		area.className = "footnote-area";
 		area.style.setProperty("display", "flow-root");
+		// CSS2 §9.7: `float` computes to none on the absolutely positioned area
+		// #compose builds, as it must here for the two to have the same width.
+		area.style.setProperty("float", "none");
 		page.appendChild(area);
 		measurer.contentRoot.appendChild(page);
 		this.#measurePage = page;

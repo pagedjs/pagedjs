@@ -266,6 +266,46 @@ test.describe("the footnote area beside the body's inline margins, borders and p
 		expect(result.pages.flatMap((entry) => entry.notes).map((note) => note.text).join(" ").replace(/\s+/g, " "))
 			.toBe(WRAPPING.repeat(2).trim());
 	});
+
+	test("a floated area does not take the width of a long word", async ({ page }) => {
+		const result = await render(page, `<p>Main<span class="fn">${"x".repeat(45)} ${WRAPPING}</span> tail.</p>`, `${SHEET}
+			body { margin: 0; }
+			@page { @footnote { float: left; } }
+		`);
+		expect(result.error).toBeNull();
+		const [area] = await areas(page);
+		expect(area.width).toBe(260);
+		expect(area.notes).toBe(area.content);
+	});
+
+	test("a word wider than the area shows past its side", async ({ page }) => {
+		// 36 characters of 7.2px overrun the 240px area into the page margin.
+		const result = await render(page, `<p>Main<span class="fn">${"x".repeat(36)}</span> tail.</p>`, `${SHEET}
+			body { margin: 0 10px; }
+			fragment-container { overflow: visible; }
+		`);
+		expect(result.error).toBeNull();
+		const painted = await page.evaluate(async () => {
+			// `content-visibility: auto` skips the page's content until a frame is drawn.
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			const area = document.querySelector("fragment-container [data-footnote-area]");
+			const { right, bottom } = area.getBoundingClientRect();
+			return area.contains(document.elementFromPoint(right + 5, bottom - 8));
+		});
+		expect(painted).toBe(true);
+	});
+
+	test("a rule for the author's own .footnotes does not reach the measured notes", async ({ page }) => {
+		const result = await render(page, `<p>Main<span class="fn">${WRAPPING}</span> tail.</p>`, `${SHEET}
+			body { margin: 0; }
+			.fn { font: inherit; }
+			.footnotes { font-size: 50%; }
+		`);
+		expect(result.error).toBeNull();
+		const [area] = await areas(page);
+		expect(area.clipped).toBe(0);
+		expect(area.notes).toBe(area.content);
+	});
 });
 
 test.describe("a call in one of several boxes that fragment side by side", () => {

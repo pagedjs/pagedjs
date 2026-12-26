@@ -209,6 +209,9 @@ export class PageLayout {
 		const boxes = new Set([...marginBoxes, ...this.#styledBoxes]);
 		for (const child of page.children) if (child.slot) boxes.add(child.slot);
 		page.marginBoxNames = [...boxes].join(" ");
+		// Lit's first render is a microtask after insertion, too late for
+		// `fragmentConnected`: without the page's slot the container has no box.
+		page.performUpdate();
 		return page;
 	}
 

@@ -89,3 +89,18 @@ test("resolvePageContext updates page variables in place", async ({ page }) => {
 	expect(result.marker).toBe(false);
 	expect(result.occurrences).toBe(1);
 });
+
+test("resolvePageContext leaves a rule that declares `all` alone", async ({ page }) => {
+	const { rule, width } = await page.evaluate(async () => {
+		const { PrintStyleSheet } = await import("/src/print-stylesheet/PrintStyleSheet.js");
+		const sheet = await PrintStyleSheet.fromText("@page { size: 100px 200px } p { all: unset }");
+		sheet.resolvePageContext(getComputedStyle(document.documentElement));
+		const rules = [...sheet.cssRules];
+		return {
+			rule: rules.find(({ selectorText }) => selectorText === "p").cssText,
+			width: rules.map(({ style }) => style?.getPropertyValue("--paged-width")).join(""),
+		};
+	});
+	expect(rule).toBe("p { all: unset; }");
+	expect(width).toContain("100px");
+});

@@ -251,4 +251,47 @@ test.describe("named strings through the preview", () => {
 		});
 		expect(content).toEqual(["\"T One\"", "\"dothan\"", "\"digits\""]);
 	});
+
+	// CSS GCPM 3 §1.1.1.1: a value is assigned where the content box would
+	// have been created if the element's display value is none.
+	test("assigns from display: none elements on the page that holds their position", async ({ page }) => {
+		const values = await page.evaluate(async () => {
+			const { PagedPreview } = window.Paged;
+			const previewer = new PagedPreview();
+			await previewer.preview(
+				"<section><h1>One<span class=\"short\">1</span></h1></section>"
+					+ "<section><div class=\"short\">2</div><h1>Two</h1></section>"
+					+ "<section><p>Three</p><div hidden><b class=\"short\">3</b></div></section>"
+					+ "<section>Four</section>",
+				[{
+					css: "@page { size: 300px 200px; margin: 40px; }"
+						+ " section + section { break-before: page; }"
+						+ " .short { string-set: title content(text) }"
+						+ " span.short, div.short { display: none }",
+				}],
+				document.body,
+			);
+			const values = previewer.pages.map((pagedPage) =>
+				["first", "start", "last", "first-except"].map((keyword) =>
+					getComputedStyle(pagedPage).getPropertyValue(`--paged-string-title-${keyword}`)));
+			previewer.destroy();
+			return values;
+		});
+		expect(values).toEqual([
+			["\"1\"", "\"\"", "\"1\"", "\"\""],
+			["\"2\"", "\"1\"", "\"2\"", "\"\""],
+			["\"3\"", "\"2\"", "\"3\"", "\"\""],
+			["\"3\"", "\"3\"", "\"3\"", "\"3\""],
+		]);
+	});
+
+	test("orders display: none assignments among visible ones", async ({ page }) => {
+		const values = await publish(
+			page,
+			"h1, i { string-set: title content() } i { display: none }",
+			"<h1>One</h1><i>1</i><h1>Two</h1><i>2</i>",
+			["--paged-string-title-first", "--paged-string-title-last"],
+		);
+		expect(values).toEqual(["\"One\"", "\"2\""]);
+	});
 });

@@ -14,9 +14,9 @@ async function cascade(page, css, contexts) {
 		const { PageResolver } = await import("@pagedjs/fragmentainers");
 		const { PrintStyleSheet } = await import("/src/print-stylesheet/PrintStyleSheet.js");
 		const { PageCascade } = await import("/src/print-stylesheet/utils/pageCascade.js");
-		const pageData = (await PrintStyleSheet.fromText(css)).toJSON();
-		const resolver = new PageResolver(pageData);
-		const cascade = new PageCascade(pageData, resolver.pageRules);
+		const sheet = await PrintStyleSheet.fromText(css);
+		const resolver = new PageResolver(sheet.toJSON());
+		const cascade = new PageCascade(sheet, resolver);
 		return contexts.map((context) => {
 			const { marginBoxes, content } = cascade.resolve(resolver.matchRules(...context));
 			return { marginBoxes, content: Object.fromEntries(content) };
@@ -66,10 +66,40 @@ test("returns the same result for pages that match the same rules", async ({ pag
 		const { PageResolver } = await import("@pagedjs/fragmentainers");
 		const { PrintStyleSheet } = await import("/src/print-stylesheet/PrintStyleSheet.js");
 		const { PageCascade } = await import("/src/print-stylesheet/utils/pageCascade.js");
-		const pageData = (await PrintStyleSheet.fromText("@page :left { marks: crop } @page { @top-center { content: 'a' } }")).toJSON();
-		const resolver = new PageResolver(pageData);
-		const cascade = new PageCascade(pageData, resolver.pageRules);
+		const sheet = await PrintStyleSheet.fromText("@page :left { marks: crop } @page { @top-center { content: 'a' } }");
+		const resolver = new PageResolver(sheet.toJSON());
+		const cascade = new PageCascade(sheet, resolver);
 		return cascade.resolve(resolver.matchRules(2, null)) === cascade.resolve(resolver.matchRules(4, null));
 	});
 	expect(same).toBe(true);
+});
+
+test("compose() gives a page its states and marks, then the margin boxes of its rules and content", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { PageResolver } = await import("@pagedjs/fragmentainers");
+		const { PageCascade, PrintStyleSheet } = await import("/src/index.js");
+		const sheet = await PrintStyleSheet.fromText(`
+			@page { marks: crop; @top-center { content: element(head, last) } }
+			paged-page::part(top-left) { color: red }
+		`);
+		const resolver = new PageResolver(sheet.toJSON());
+		const cascade = new PageCascade(sheet, resolver);
+		const constraints = resolver.resolve(1, null, null);
+		const element = document.createElement("paged-page");
+		let filled;
+		cascade.compose(element, constraints, () => {
+			filled = { verso: element.verso, first: element.first, marks: element.marks };
+			element.innerHTML = "<p>Text</p><p slot='bottom-right'>Foot</p>";
+		});
+		return {
+			filled,
+			marginBoxes: element.marginBoxNames.split(" "),
+			running: [...cascade.resolve(constraints.matchedRules).running],
+		};
+	});
+	expect(result).toEqual({
+		filled: { verso: true, first: false, marks: "crop" },
+		marginBoxes: ["top-center", "top-left", "bottom-right"],
+		running: [["top-center", { name: "head", keyword: "last" }]],
+	});
 });

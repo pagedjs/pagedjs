@@ -37,8 +37,6 @@ const runningElementRules = [
 	},
 ];
 
-const ELEMENT_CALL = /\belement\(([^)]*)\)/i;
-
 /**
  * Running elements (css-gcpm-3 §1.2): `position: running(name)` takes an
  * element out of the flow, and `content: element(name, keyword)` projects it
@@ -58,23 +56,12 @@ export class RunningElements extends LayoutHandler {
 	#counter = 0;
 	#resolver = null;
 	#cascade = null;
-	#requests = new Map();
 	#placements = new WeakMap();
 
-	/**
-	 * Keep what `element()` requests are resolved from.
-	 *
-	 * @param {object} input
-	 * @param {object} input.options - Fragmenter options: `resolver` matches
-	 *   `@page` rules per page and the print stylesheet in `styles` carries
-	 *   their margin boxes.
-	 * @returns {void}
-	 */
 	init({ options }) {
 		const sheet = [options.styles].flat().find((sheet) => typeof sheet?.toJSON === "function");
 		this.#resolver = options.resolver ?? null;
-		const rules = this.#resolver?.pageRules;
-		this.#cascade = rules ? new PageCascade(sheet?.toJSON() ?? [], rules) : null;
+		this.#cascade = sheet && this.#resolver?.pageRules ? new PageCascade(sheet, this.#resolver) : null;
 	}
 
 	matchRule({ rule }) {
@@ -110,7 +97,7 @@ export class RunningElements extends LayoutHandler {
 	}
 
 	afterRender({ element, fragment }) {
-		if (!element) return;
+		if (!element || !this.#cascade) return;
 
 		const index = element.fragmentIndex ?? 0;
 		const entry = this.#entries[index] ?? new Map();
@@ -128,7 +115,10 @@ export class RunningElements extends LayoutHandler {
 		this.#entries[index + 1] = exit;
 
 		const placements = new Map();
-		for (const [box, { name, keyword }] of this.#requestsFor(fragment?.constraints ?? undefined)) {
+		const { matchedRules, pageIndex = index, namedPage = null, isBlank = false } = fragment?.constraints ?? {};
+		const rules = matchedRules ?? this.#resolver.matchRules(pageIndex, namedPage, isBlank);
+		const requests = this.#cascade.resolve(rules).running;
+		for (const [box, { name, keyword }] of requests) {
 			const source = running[name]?.[keyword];
 			if (source) placements.set(box, source);
 		}
@@ -152,30 +142,6 @@ export class RunningElements extends LayoutHandler {
 			clone.slot = box;
 			page.append(clone);
 		}
-	}
-
-	/**
-	 * The `element()` request of each margin box on one page: per box, the
-	 * `content` of the matching `@page` rule that wins the cascade.
-	 *
-	 * @param {object} [constraints] - The fragment's page constraints.
-	 * @returns {Map<string, { name: string, keyword: string }>} Keyed by box name.
-	 */
-	#requestsFor({ pageIndex = 0, namedPage = null, isBlank = false } = {}) {
-		if (!this.#cascade) return new Map();
-
-		const { content } = this.#cascade.resolve(this.#resolver.matchRules(pageIndex, namedPage, isBlank));
-		let requests = this.#requests.get(content);
-		if (requests) return requests;
-
-		requests = new Map();
-		for (const [box, value] of content) {
-			const call = ELEMENT_CALL.exec(value);
-			const request = call && parseOccurrenceCall(call[1].split(","));
-			if (request) requests.set(box, request);
-		}
-		this.#requests.set(content, requests);
-		return requests;
 	}
 
 	/**

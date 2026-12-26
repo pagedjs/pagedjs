@@ -1,6 +1,6 @@
 import { Fragmenter, PageResolver } from "@pagedjs/fragmentainers";
 import { buildAtPageRules } from "../print-stylesheet/utils/buildAtPageRules.js";
-import { PageCascade, partStyledMarginBoxes } from "../print-stylesheet/utils/pageCascade.js";
+import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import "../components.js";
 // Registers the paged handler catalog, which every flow created here copies.
 import "../handlers/index.js";
@@ -33,7 +33,6 @@ export class PageLayout {
 	#resolver;
 	#fragmenter;
 	#cascade;
-	#styledBoxes;
 	#indexOffset;
 	#styles = null;
 	#pageStyle;
@@ -76,8 +75,7 @@ export class PageLayout {
 			onPageData?.(this.#pageData);
 
 			this.#resolver = new PageResolver(this.#pageData);
-			this.#cascade = new PageCascade(this.#pageData, this.#resolver.pageRules);
-			this.#styledBoxes = partStyledMarginBoxes(styles);
+			this.#cascade = new PageCascade(styles, this.#resolver);
 			onResolver?.(this.#resolver);
 
 			this.#fragmenter = new Fragmenter(source, { ...options, styles, resolver: this.#resolver });
@@ -192,23 +190,11 @@ export class PageLayout {
 	}
 
 	#compose(fragmentainer, page = document.createElement("paged-page")) {
-		const constraints = fragmentainer.constraints ?? {};
-		const { marks, marginBoxes } = this.#cascade.resolve(constraints.matchedRules);
-		page.setPageStates({
-			name: fragmentainer.namedPage,
-			blank: constraints.isBlank,
-			verso: constraints.isLeft,
-			recto: constraints.isRight,
-			first: constraints.isFirst,
-			marks,
+		this.#cascade.compose(page, fragmentainer.constraints ?? {}, () => {
+			page.replaceChildren(fragmentainer);
+			this.#fragmentainers.set(page, fragmentainer);
+			for (const handler of this.#fragmenter.handlers) handler.afterPage?.({ page, fragmentainer });
 		});
-		page.replaceChildren(fragmentainer);
-		this.#fragmentainers.set(page, fragmentainer);
-		for (const handler of this.#fragmenter.handlers) handler.afterPage?.({ page, fragmentainer });
-		// Handlers slot content into margin boxes, so the list is made after them.
-		const boxes = new Set([...marginBoxes, ...this.#styledBoxes]);
-		for (const child of page.children) if (child.slot) boxes.add(child.slot);
-		page.marginBoxNames = [...boxes].join(" ");
 		// Lit's first render is a microtask after insertion, too late for
 		// `fragmentConnected`: without the page's slot the container has no box.
 		page.performUpdate();

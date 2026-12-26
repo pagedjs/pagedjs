@@ -1,6 +1,6 @@
 {
   "name": "pagedjs",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "CSS Paged Media layout, preview, and polyfill for the browser",
   "author": "Fred Chasen",
   "license": "MIT",

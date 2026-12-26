@@ -31,4 +31,16 @@ test.describe("structure of the printed PDF", () => {
 		for (const text of untagged) expect(text).toContain("Runner link");
 		expect(untagged[1]).toContain("Page 2");
 	});
+
+	test("page references are tagged", async ({ page }) => {
+		const { tagged, untagged } = await structureOf(page, `
+			<p><a href="#two">See</a></p>
+			<h1>One</h1><h1 id="two">Two</h1>
+		`, `
+			h1 { break-before: page; }
+			a::after { content: " p. " target-counter(attr(href), page) ", " target-text(attr(href)); }
+		`);
+		expect(tagged("Link")).toEqual(["See p. 3, Two"]);
+		expect(untagged.join("").trim()).toBe("");
+	});
 });

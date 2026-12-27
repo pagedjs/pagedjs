@@ -17,7 +17,7 @@ async function structureOf(page, html, css) {
 }
 
 test.describe("structure of the printed PDF", () => {
-	test("margin boxes, running elements and page marks are left out", async ({ page }) => {
+	test("margin links are accessible in preview and excluded from PDF tags", async ({ page }) => {
 		const { roles, outline, untagged } = await structureOf(page, `
 			<h2 class="running">Runner <a href="https://example.com/">link</a></h2>
 			<h1>Title</h1><p style="break-before: page">Text</p>
@@ -25,6 +25,7 @@ test.describe("structure of the printed PDF", () => {
 			@page { marks: crop cross; @top-left { content: element(head); } @bottom-left { content: "Page " counter(page); } }
 			.running { position: running(head); font-size: 10px; }
 		`);
+		await expect(page.getByRole("link", { name: "link" })).toHaveCount(2);
 		expect(roles.H2).toBeUndefined();
 		expect(roles.Link).toBeUndefined();
 		expect(outline).toEqual(["Title"]);

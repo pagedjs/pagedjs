@@ -311,7 +311,6 @@ export class PagedPage extends LitElement {
 
     @media print {
       .page-margins {
-        /* aria-hidden leaves links in a tagged PDF. */
         interactivity: inert;
       }
     }
@@ -649,7 +648,7 @@ export class PagedPage extends LitElement {
 		return html`
 			<div class="sheet">
 				<div class="page-marks" aria-hidden="true">${this.#renderMarks()}</div>
-				<div class="page-margins" aria-hidden="true">
+				<div class="page-margins">
 					<slot name="margins">
 						${PagedMargins.renderBoxes(this.marginBoxNames)}
 					</slot>

@@ -84,7 +84,7 @@ jobs:
   comment:
     needs: benchmark
     if: >-
-      !cancelled() && needs.benchmark.outputs.report != '' &&
+      !cancelled() &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -98,7 +98,9 @@ jobs:
           script: |
             const marker = "<!-- pagedjs-benchmark -->";
             const issue = { ...context.repo, issue_number: context.issue.number };
-            const body = marker + "\n" + process.env.REPORT;
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const report = process.env.REPORT || `**Benchmark failed.** [View workflow log](${run})`;
+            const body = marker + "\n" + report;
             const api = github.rest.issues;
             const comments = await github.paginate(api.listComments, { ...issue, per_page: 100 });
             const previous = comments.find(c =>

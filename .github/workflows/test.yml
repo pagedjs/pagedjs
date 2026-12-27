@@ -5,18 +5,32 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
       # The Dockerfile's fonts decide line breaks, and so page counts and footnote placement.
       - run: docker build -t pagedmedia/pagedjs .
 
-      # src/ has lint errors that predate the ESLint 10 config; lint the harness until they're fixed.
-      - run: docker run --rm pagedmedia/pagedjs npx eslint specs eslint.config.js vite.config.js
+      - run: docker run --rm pagedmedia/pagedjs npm run lint
 
-      - run: docker run --rm pagedmedia/pagedjs npm test
+      - run: docker run --rm --ipc=host -v "$PWD/test-results:/home/pwuser/pagedjs/test-results" pagedmedia/pagedjs npm test
 
-      - run: docker run --rm pagedmedia/pagedjs npm run specs
+      - run: docker run --rm --ipc=host -v "$PWD/test-results:/home/pwuser/pagedjs/test-results" pagedmedia/pagedjs npm run specs
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore

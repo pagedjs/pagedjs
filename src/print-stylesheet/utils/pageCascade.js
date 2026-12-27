@@ -1,3 +1,4 @@
+import { parseOccurrenceCall } from "../../handlers/occurrences.js";
 import { MARGIN_BOX_NAMES } from "./pageData.js";
 
 // css-page-3 §5.2: a box is generated only when its computed `content` is not
@@ -5,6 +6,7 @@ import { MARGIN_BOX_NAMES } from "./pageData.js";
 // and `inherit` all reach `normal`: `content` is not inherited and the page
 // context's own `content` is `normal`.
 const UNGENERATED_CONTENT = new Set(["none", "normal", "initial", "unset", "inherit"]);
+const ELEMENT_CALL = /\belement\(([^)]*)\)/i;
 
 /**
  * The `@page` rule whose declaration of a property wins the page cascade.
@@ -47,36 +49,31 @@ export function cascadePageRule(rules, property, read, important = (rule) => !!r
 }
 
 /**
- * Per-page cascade of the `@page` values `PageResolver` does not resolve,
- * read from the page data pagedjs extracts. Results are cached per
- * combination of matched rules, so a document's pages cost one cascade per
- * distinct page context.
+ * Apply matching `@page` rules to a `<paged-page>`.
  */
 export class PageCascade {
+	#styles;
 	#pageData;
 	#indices;
+	#styledBoxes = null;
 	#cache = new Map();
 
 	/**
-	 * @param {Array<import("./pageData.js").PageRule>} pageData - The page data
-	 *   `PageResolver` was built from.
-	 * @param {Array<object>} pageRules - `PageResolver.pageRules`, index-aligned
-	 *   with `pageData`.
+	 * @param {import("../PrintStyleSheet.js").PrintStyleSheet} styles
+	 * @param {import("@pagedjs/fragmentainers").PageResolver} resolver - Built
+	 *   from the page data of `styles`.
 	 */
-	constructor(pageData, pageRules) {
-		this.#pageData = pageData;
-		this.#indices = new Map(pageRules.map((rule, index) => [rule, index]));
+	constructor(styles, resolver) {
+		this.#styles = styles;
+		this.#pageData = styles.toJSON();
+		this.#indices = new Map(resolver.pageRules.map((rule, index) => [rule, index]));
 	}
 
 	/**
-	 * The cascaded values for one page.
+	 * Resolve marks and margin box content. Pages with the same rules share the result.
 	 *
-	 * @param {Array<object>} matchedRules - `PageConstraints.matchedRules`, or
-	 *   `PageResolver.matchRules()`.
-	 * @returns {{ marks: string|null, content: Map<string, string>, marginBoxes: string[] }}
-	 *   `marks` as written, or null when no matched rule sets it; each margin
-	 *   box's winning `content`; and the boxes that content generates. The
-	 *   same object is returned for the same rules.
+	 * @param {object[]} matchedRules - Rules matched by the page resolver.
+	 * @returns {{ marks: string|null, content: Map<string, string>, marginBoxes: string[], running: Map<string, { name: string, keyword: string }> }}
 	 */
 	resolve(matchedRules = []) {
 		const indices = matchedRules.map((rule) => this.#indices.get(rule))
@@ -93,14 +90,39 @@ export class PageCascade {
 				(rule) => !!rule.marginBoxes?.[box]?.important?.content);
 			if (winner) content.set(box, winner.marginBoxes[box].content);
 		}
+		const running = new Map();
+		for (const [box, value] of content) {
+			const call = ELEMENT_CALL.exec(value);
+			const request = call && parseOccurrenceCall(call[1].split(","));
+			if (request) running.set(box, request);
+		}
 		result = {
 			marks: cascadePageRule(rules, "marks", (rule) => rule.marks)?.marks ?? null,
 			content,
 			marginBoxes: [...content].filter(([, value]) => !UNGENERATED_CONTENT.has(value.toLowerCase()))
 				.map(([box]) => box),
+			running,
 		};
 		this.#cache.set(key, result);
 		return result;
+	}
+
+	/**
+	 * Set the states, marks and margin boxes of a page.
+	 *
+	 * @param {import("../../components/PagedPage/PagedPage.js").PagedPage} page
+	 * @param {Partial<import("@pagedjs/fragmentainers/resolvers.js").PageConstraints>} constraints
+	 * @param {() => void} fill - Add children after page states are set and before margin slots are collected.
+	 * @returns {void}
+	 */
+	compose(page, { matchedRules, namedPage, isBlank, isLeft, isRight, isFirst }, fill) {
+		const { marks, marginBoxes } = this.resolve(matchedRules);
+		page.setPageStates({ name: namedPage, blank: isBlank, verso: isLeft, recto: isRight, first: isFirst, marks });
+		fill();
+		this.#styledBoxes ??= partStyledMarginBoxes(this.#styles);
+		const boxes = new Set([...marginBoxes, ...this.#styledBoxes]);
+		for (const child of page.children) if (child.slot) boxes.add(child.slot);
+		page.marginBoxNames = [...boxes].join(" ");
 	}
 }
 
@@ -137,10 +159,10 @@ function compareSpecificity(a, b) {
  * `::part()`, such as `paged-page::part(top-center)`. Such a rule styles
  * the box whether or not its `content` generates it, so the box is kept.
  *
- * @param {CSSStyleSheet|null} sheet - The built print stylesheet.
+ * @param {CSSStyleSheet} sheet - The built print stylesheet.
  * @returns {Set<string>} Box names.
  */
-export function partStyledMarginBoxes(sheet) {
+function partStyledMarginBoxes(sheet) {
 	const boxes = new Set();
 	const visit = (rules) => {
 		for (const rule of rules ?? []) {
@@ -155,6 +177,6 @@ export function partStyledMarginBoxes(sheet) {
 			visit(rule.cssRules);
 		}
 	};
-	visit(sheet?.cssRules);
+	visit(sheet.cssRules);
 	return boxes;
 }

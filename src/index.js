@@ -1,6 +1,7 @@
 import { PrintStyleSheet } from "./print-stylesheet/PrintStyleSheet.js";
 import { PageLayout } from "./layout/PageLayout.js";
 import { PagedPreview } from "./preview/PagedPreview.js";
+import { PageCascade } from "./print-stylesheet/utils/pageCascade.js";
 import * as components from "./components.js";
 
 export { ConstraintSpace, Fragmenter, LayoutHandler, REMOVED } from "@pagedjs/fragmentainers";
@@ -17,4 +18,6 @@ export {
 	TargetCounters,
 } from "./handlers/index.js";
 
-export { PageLayout, PagedPreview, PrintStyleSheet, components };
+export { KEYWORDS as OCCURRENCE_KEYWORDS, selectPerKeyword } from "./handlers/occurrences.js";
+
+export { PageCascade, PageLayout, PagedPreview, PrintStyleSheet, components };

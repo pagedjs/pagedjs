@@ -87,6 +87,9 @@ import "pagedjs/components.js";
 - Margin boxes are exposed as CSS `::part()` names and matching slots (`slot="top-center"`).
 - Adding `inject` adopts a matching `@page` print rule for that page's dimensions.
 
+`PageCascade.compose()` applies page states, marks and margin boxes to a
+`<paged-page>` using the matching `@page` rules.
+
 See [`src/components/PagedPage/PagedPage.js`](src/components/PagedPage/PagedPage.js)
 for full attributes and slots.
 

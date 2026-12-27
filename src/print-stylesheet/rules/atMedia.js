@@ -46,17 +46,36 @@ export const atMediaRules = [
 /**
  * Rules that decide the queries testing the page's size or orientation.
  *
- * @param {(query: string) => boolean} matches - Evaluates a query against the page.
+ * @param {(feature: string) => boolean|null} matchesFeature - Evaluates one
+ *   page-size feature against the page; returns `null` when unknown.
+ * @param {(node: import("css-tree").CssNode) => string} generate - Serializes AST nodes.
  * @returns {Array<{ type: string, match: Function, transform: Function }>}
  */
-export function pageSizeMediaRules(matches) {
+export function pageSizeMediaRules(matchesFeature, generate) {
+	const decide = (condition) => condition?.children.forEach((node, item) => {
+		if (node.type === "Condition") {
+			decide(node);
+			return;
+		}
+		if (node.type === "Identifier") return;
+		const feature = generate(node);
+		if (!testsPageSize(feature)) return;
+		const matched = matchesFeature(feature);
+		if (matched === null) return;
+		item.data = { type: "Raw", value: matched ? "(width >= 0)" : "(width < 0)" };
+	});
 	return [
 		printOverIgnore,
 		{
 			type: "media-query",
 			match: (ctx) => testsPageSize(ctx.query) && !isIgnoredMedia(ctx) && ["condition", "retain"].includes(classifyPrintMedia(ctx)),
-			// Outside printing the browser rejects the `print` type.
-			transform: ({ query }) => (matches(query.replace(/\bprint\b/i, "all")) ? { unwrap: true } : { remove: true }),
+			transform: ({ node }) => {
+				decide(node.condition);
+				// Outside printing the browser rejects the `print` type.
+				return matchMedia(generate(node).replace(/\bprint\b/i, "all")).matches
+					? { unwrap: true }
+					: { remove: true };
+			},
 		},
 	];
 }

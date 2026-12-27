@@ -206,13 +206,17 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 * @returns {void}
 	 */
 	#decidePageSizeQueries(transformer, ast) {
-		let frame;
-		const matches = (query) => {
-			frame ??= createPageFrame(defaultPageSize(ast, (node) => transformer.generate(node)));
-			return frame.contentWindow.matchMedia(query).matches;
+		const generate = (node) => transformer.generate(node);
+		let probe;
+		const matchesFeature = (feature) => {
+			probe ??= createPageProbe(defaultPageSize(ast, generate));
+			return probe.matches(feature);
 		};
-		new CssTransformer({ rules: pageSizeMediaRules(matches) }).apply(ast);
-		frame?.remove();
+		try {
+			new CssTransformer({ rules: pageSizeMediaRules(matchesFeature, generate) }).apply(ast);
+		} finally {
+			probe?.remove();
+		}
 	}
 
 	async #buildFromEntries(entries, rules) {
@@ -254,17 +258,44 @@ function defaultPageSize(ast, generate) {
 }
 
 /**
- * Insert a hidden iframe whose viewport is the page.
+ * Insert a hidden container the size of the page, whose container queries
+ * answer for the page's size.
  *
  * @param {{ width: number, height: number }} size
- * @returns {HTMLIFrameElement}
+ * @returns {{ matches: (feature: string) => boolean|null, remove: () => void }}
  */
-function createPageFrame({ width, height }) {
-	const frame = document.createElement("iframe");
-	// `!important` against author rules such as `iframe { max-width: 100% }`.
-	frame.style.cssText = `all: initial !important; position: fixed !important; visibility: hidden !important; width: ${width}px !important; height: ${height}px !important;`;
-	document.documentElement.append(frame);
-	return frame;
+function createPageProbe({ width, height }) {
+	const host = document.createElement("div");
+	// `!important` against author rules such as `div { max-width: 100% }`.
+	host.style.cssText = `all: initial !important; position: fixed !important; visibility: hidden !important; container-type: size !important; width: ${width}px !important; height: ${height}px !important;`;
+	const target = document.createElement("span");
+	const sheet = new CSSStyleSheet();
+	const root = host.attachShadow({ mode: "closed" });
+	root.adoptedStyleSheets = [sheet];
+	root.append(target);
+	document.documentElement.append(host);
+	const viewportUnits = {
+		w: width / 100,
+		h: height / 100,
+		i: width / 100,
+		b: height / 100,
+		min: Math.min(width, height) / 100,
+		max: Math.max(width, height) / 100,
+	};
+	return {
+		matches(feature) {
+			// Media Queries 4 §1.3: `rem`/`rlh` use initial values (the probe's `em`/`lh`),
+			// and viewport units refer to the page rather than the browser viewport.
+			const query = feature
+				.replace(/(\d)r(em|lh)(?![\w-])/gi, "$1$2")
+				.replace(/(?<!\w)(\d+(?:\.\d+)?|\.\d+)[sld]?v(w|h|i|b|min|max)(?![\w-])/gi,
+					(_, n, axis) => `${Number(n) * viewportUnits[axis.toLowerCase()]}px`);
+			sheet.replaceSync(`@container ${query} { span { display: block } } @container not ${query} { span { display: inline-block } }`);
+			const { display } = getComputedStyle(target);
+			return display === "block" ? true : display === "inline-block" ? false : null;
+		},
+		remove: () => host.remove(),
+	};
 }
 
 /**

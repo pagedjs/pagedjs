@@ -14,6 +14,10 @@ const BODY_DEFAULTS = "@layer pagedjs-defaults { body { margin: 0; padding: 0; }
 const PAGE_INDEX_MARKER = "--paged-page-index";
 
 /**
+ * @typedef {string|{ css: string, cssBaseURL?: string }|{ href: string }|Record<string, string>} StylesheetEntry
+ */
+
+/**
  * Handler classes added to the registered ones, or a function that is given a
  * copy of the registered list and returns the list to use. The `handlers`
  * option of `Fragmenter` takes the same value; pass both the same one, so that
@@ -74,11 +78,9 @@ export class PrintStyleSheet extends CSSStyleSheet {
 
 	/**
 	 * Build a sheet from a list of stylesheets, concatenated in order.
-	 * @param {Array<string|{ css?: string, href?: string, cssBaseURL?: string }>} entries
-	 *   Each entry is either an href to fetch — a bare string, or an object
-	 *   with `href` — or CSS text as `{ css, cssBaseURL }`. `cssBaseURL` is
-	 *   what relative `url()` and `@import` resolve against, defaulting to
-	 *   the document's base URI; a fetched href brings its own.
+	 * @param {StylesheetEntry[]} entries
+	 *   URLs, `{ href }`, `{ css, cssBaseURL }` or `{ [url]: css }`.
+	 *   `cssBaseURL` defaults to `document.baseURI`.
 	 *   Entries that fail to fetch are warned about and skipped.
 	 * @param {Object} [options]
 	 * @param {HandlersOption} [options.handlers] - Handlers whose rules apply.
@@ -269,23 +271,25 @@ function createPageFrame({ width, height }) {
  * Fetch the entries given as hrefs, so a caller can hand `fromEntries` the
  * same mix of links and inline styles a document holds.
  *
- * @param {Array<string|Object>} entries
+ * @param {StylesheetEntry[]} entries
  * @returns {Promise<Array<{ css: string, cssBaseURL: string }>>}
  */
 async function resolveEntries(entries = []) {
-	const resolved = await Promise.all(entries.map(resolveEntry));
-	return resolved.filter(Boolean);
-}
-
-/**
- * @param {string|{ css?: string, href?: string, cssBaseURL?: string }} entry
- * @returns {Promise<{ css: string, cssBaseURL: string }|null>|{ css: string, cssBaseURL: string }|null}
- */
-function resolveEntry(entry) {
-	if (!entry) return null;
-	if (typeof entry === "string") return fetchStylesheet(entry);
-	if (typeof entry.css === "string") {
-		return { css: entry.css, cssBaseURL: entry.cssBaseURL ?? document.baseURI };
+	const sheets = [];
+	for (const entry of entries) {
+		if (!entry) continue;
+		if (typeof entry === "string") {
+			sheets.push(fetchStylesheet(entry));
+		} else if (typeof entry.css === "string") {
+			sheets.push({ css: entry.css, cssBaseURL: entry.cssBaseURL ?? document.baseURI });
+		} else if (entry.href) {
+			sheets.push(fetchStylesheet(entry.href));
+		} else {
+			for (const [url, css] of Object.entries(entry)) {
+				const base = URL.parse(url, document.baseURI);
+				if (base && typeof css === "string") sheets.push({ css, cssBaseURL: base.href });
+			}
+		}
 	}
-	return entry.href ? fetchStylesheet(entry.href) : null;
+	return (await Promise.all(sheets)).filter(Boolean);
 }

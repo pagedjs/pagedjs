@@ -95,3 +95,33 @@ test("a passed element is moved out of its parent into the preview", async ({ pa
 	}, STYLES);
 	expect(result).toEqual({ hostChildren: 0, text: ["a"] });
 });
+
+test("preview() consumes the original body nodes once", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const preview = new window.Paged.PagedPreview();
+		const paragraph = document.createElement("p");
+		paragraph.textContent = "Book";
+		document.body.append(paragraph);
+		let original;
+		preview.hooks.beforeFlow.register((source) => { original = source.contains(paragraph); });
+		const { total } = await preview.preview();
+		return { original, total };
+	});
+	expect(result).toEqual({ original: true, total: 1 });
+});
+
+test("a live body keeps the nested destination and collects its siblings in order", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const preview = new window.Paged.PagedPreview();
+		const body = document.body;
+		body.innerHTML = "<p>A</p><main><p>B</p><div id='out'></div><p>C</p></main><p>D</p>";
+		const target = body.querySelector("#out");
+		const parent = target.parentNode;
+		await preview.preview(body, [], target);
+		return {
+			connected: body === document.body && target.isConnected && target.parentNode === parent && preview.parentNode === target,
+			text: [...preview.querySelectorAll("p")].map((p) => p.textContent),
+		};
+	});
+	expect(result).toEqual({ connected: true, text: ["A", "B", "C", "D"] });
+});

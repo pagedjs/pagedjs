@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { build } from "vite";
+import { PDF_SETTINGS } from "./fixtures/pdf.js";
 
 let code;
 
@@ -29,6 +31,31 @@ test("a manual preview() renders the document", async ({ page }) => {
 	await expect(page.locator("body > p")).toHaveCount(0);
 });
 
+test("PagedConfig.settings.cspNonce allows the generated PDF page size under CSP", async ({ page }) => {
+	await page.setContent(`
+		<meta http-equiv="Content-Security-Policy" content="style-src 'nonce-YWJjZA=='">
+		<script>
+			window.PagedConfig = {
+				auto: false,
+				settings: { cspNonce: "YWJjZA==" },
+				stylesheets: [{ css: "@page { size: 4in 6in; margin: 0; }" }],
+			};
+		</script>
+		<p>Text</p>`);
+	await page.addScriptTag({ content: code });
+	await page.evaluate(async () => {
+		await window.PagedPolyfill.preview();
+	});
+
+	const pdf = await getDocument({ data: new Uint8Array(await page.pdf(PDF_SETTINGS)) }).promise;
+	try {
+		const first = await pdf.getPage(1);
+		expect(first.view).toEqual([0, 0, 288, 432]);
+	} finally {
+		await pdf.loadingTask.destroy();
+	}
+});
+
 test("a module script registers a handler before the render", async ({ page }) => {
 	await page.route("http://paged.test/**", (route) => (route.request().url().endsWith(".js")
 		? route.fulfill({ contentType: "text/javascript", body: code })
@@ -44,4 +71,16 @@ test("a module script registers a handler before the render", async ({ page }) =
 		})));
 	await page.goto("http://paged.test/");
 	await expect(page.locator("paged-page")).toHaveAttribute("data-handled");
+});
+
+test("manual preview resolves the target before taking the body", async ({ page }) => {
+	await page.setContent("<p>Book</p><div id=\"out\"></div>");
+	await page.addScriptTag({ content: "window.PagedConfig = { auto: false, renderTo: \"#out\" };" });
+	await page.addScriptTag({ content: code });
+	await expect(page.evaluate(() => window.PagedPolyfill.preview(undefined, undefined, "#missing"))).rejects.toThrow("matched no element");
+	await expect(page.locator("body > p")).toHaveText("Book");
+	await page.evaluate(async () => {
+		await window.PagedPolyfill.preview();
+	});
+	await expect(page.locator("#out paged-page p")).toHaveText("Book");
 });

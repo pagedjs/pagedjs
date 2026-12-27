@@ -88,6 +88,7 @@ export class PagedPreview extends HTMLElement {
 	 * @param {Object} [options]
 	 * @param {boolean} [options.removeStyles=true] - Remove the document's
 	 *   stylesheets once collected.
+	 * @param {string} [options.cspNonce] - Nonce for the generated print style.
 	 * @param {Object} [options.flow] - Options forwarded verbatim to every
 	 *   `Fragmenter` this previewer creates (`devicePixelRatio`,
 	 *   `emulatePrintPixelRatio`, `styleSheet`, ...). `styles` and `resolver`
@@ -102,6 +103,7 @@ export class PagedPreview extends HTMLElement {
 		super();
 		this.#options = {
 			removeStyles: options.removeStyles ?? true,
+			cspNonce: options.cspNonce,
 			rules: options.rules ?? [],
 		};
 		this.#flowOptions = { ...(options.flow ?? {}) };
@@ -145,14 +147,13 @@ export class PagedPreview extends HTMLElement {
 	}
 
 	/**
-	 * Set the content the next render consumes. A `DocumentFragment` is kept
-	 * as is; any other `Node` is moved out of its parent into a new fragment;
-	 * a string is parsed as HTML. Other values are ignored.
+	 * Set the content the next render consumes. Elements other than
+	 * `document.body` are detached immediately.
 	 *
 	 * @param {Node|string} input - The content to render.
 	 */
 	set content(input) {
-		if (input instanceof DocumentFragment) {
+		if (input instanceof DocumentFragment || input === document.body) {
 			this.#content = input;
 		} else if (input instanceof Node) {
 			const fragment = document.createDocumentFragment();
@@ -182,10 +183,8 @@ export class PagedPreview extends HTMLElement {
 	 * A call made while either method is rendering returns the flow of the
 	 * render in progress.
 	 *
-	 * @param {HTMLElement|DocumentFragment|string} [content] - The content to
-	 *   render, consumed by the render (see `flow()`). When omitted, the
-	 *   content set through `content` is rendered; when there is none, or a
-	 *   previous render consumed it, throws a `TypeError` before any hook runs.
+	 * @param {HTMLElement|DocumentFragment|string} [content] - Defaults to
+	 *   `this.content`, then to `document.body` on the first call.
 	 * @param {Array<string|Object>} [stylesheets] - List of stylesheet hrefs or
 	 *   inline styles to apply. When omitted, the styles are collected from the
 	 *   document and the content.
@@ -195,9 +194,7 @@ export class PagedPreview extends HTMLElement {
 	 *   omitted, a preview that is not yet connected is appended to
 	 *   `document.body`.
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>} - The
-	 *   flow after every page component has settled, with performance and size
-	 *   metadata attached. Its iterator has been consumed; read the layout
-	 *   result back through its `fragments`. Rejects as `flow()` does.
+	 *   settled flow with `total`, `performance` and `size`. Rejects as `flow()` does.
 	 */
 	preview(content, stylesheets, renderTo) {
 		return this.#run(content, stylesheets, renderTo, this.#insertProgressively);
@@ -268,6 +265,9 @@ export class PagedPreview extends HTMLElement {
 	}
 
 	async #run(content, stylesheets, renderTo, insertPages) {
+		if (!this.#content && !this.#flowing && !this.#consumed) {
+			content ??= document.body;
+		}
 		this.#assertContent(content);
 		renderTo = resolveRenderTo(renderTo);
 		const generation = this.#generation;
@@ -275,7 +275,6 @@ export class PagedPreview extends HTMLElement {
 		if (generation !== this.#generation) throw new DOMException("Preview destroyed", "AbortError");
 
 		this.content = content;
-
 		if (renderTo) {
 			renderTo.appendChild(this);
 		}
@@ -290,6 +289,19 @@ export class PagedPreview extends HTMLElement {
 		await this.hooks.afterPreview.trigger(flow);
 
 		return flow;
+	}
+
+	#bodyContent(target) {
+		const source = document.createDocumentFragment();
+		const collect = (parent) => {
+			for (const node of [...parent.childNodes]) {
+				if (node === target || node === this) continue;
+				if (node.contains(target)) collect(node);
+				else source.append(node);
+			}
+		};
+		collect(document.body);
+		return source;
 	}
 
 	#start(content, stylesheets, insertPages) {
@@ -307,7 +319,9 @@ export class PagedPreview extends HTMLElement {
 			this.#clear();
 		}
 
-		const source = this.#content;
+		const source = this.#content === document.body
+			? this.#bodyContent(this.parentElement)
+			: this.#content;
 		this.#content = null;
 		this.#consumed = true;
 
@@ -354,6 +368,7 @@ export class PagedPreview extends HTMLElement {
 
 		const layout = new PageLayout(source, {
 			...this.#flowOptions,
+			cspNonce: this.#options.cspNonce,
 			handlers,
 			styles,
 			onPageData: (pages) => {
@@ -373,6 +388,7 @@ export class PagedPreview extends HTMLElement {
 		await insertPages.call(this, layout, signal);
 		await this.#settleComponents(signal);
 
+		Object.defineProperty(flow, "total", { get: () => flow.fragments.length });
 		flow.performance = performance.now() - startTime;
 		flow.size = resolver;
 

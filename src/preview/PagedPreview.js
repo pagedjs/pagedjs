@@ -194,7 +194,7 @@ export class PagedPreview extends HTMLElement {
 	 *   omitted, a preview that is not yet connected is appended to
 	 *   `document.body`.
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>} - The
-	 *   settled flow with `total`, `performance` and `size`. Rejects as `flow()` does.
+	 *   settled flow with `pages`, `total`, `performance` and `size`. Rejects as `flow()` does.
 	 */
 	preview(content, stylesheets, renderTo) {
 		return this.#run(content, stylesheets, renderTo, this.#insertProgressively);
@@ -234,7 +234,8 @@ export class PagedPreview extends HTMLElement {
 	 *   `TypeError` before existing pages are cleared or any hook runs.
 	 * @param {Array<string|Object>} [stylesheets] - List of stylesheet hrefs or inline styles to apply.
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>} - The
-	 *   flow, once every page component has settled. Rejects with the layout's error, such as a
+	 *   settled flow with `pages`, `total`, `performance` and `size`, once every
+	 *   page component has settled. Rejects with the layout's error, such as a
 	 *   `LayoutPassLimitError` from layout passes that do not settle, without
 	 *   emitting `rendered`; the pages already announced by `page` stay until
 	 *   the next render clears them.
@@ -286,7 +287,7 @@ export class PagedPreview extends HTMLElement {
 		const flow = await flowing;
 
 		signal.throwIfAborted();
-		await this.hooks.afterPreview.trigger(flow);
+		await this.hooks.afterPreview.trigger(this.pages, flow);
 
 		return flow;
 	}
@@ -388,6 +389,7 @@ export class PagedPreview extends HTMLElement {
 		await insertPages.call(this, layout, signal);
 		await this.#settleComponents(signal);
 
+		flow.pages = this.pages;
 		Object.defineProperty(flow, "total", { get: () => flow.fragments.length });
 		flow.performance = performance.now() - startTime;
 		flow.size = resolver;

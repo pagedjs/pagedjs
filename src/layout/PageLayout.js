@@ -192,10 +192,11 @@ export class PageLayout {
 	}
 
 	#compose(fragmentainer, page = document.createElement("paged-page")) {
+		const fragment = this.#fragmenter.fragments[fragmentainer.fragmentIndex - this.#indexOffset];
 		this.#cascade.compose(page, fragmentainer.constraints ?? {}, () => {
 			page.replaceChildren(fragmentainer);
 			this.#fragmentainers.set(page, fragmentainer);
-			for (const handler of this.#fragmenter.handlers) handler.afterPage?.({ page, fragmentainer });
+			for (const handler of this.#fragmenter.handlers) handler.afterPage?.({ page, fragmentainer, fragment });
 		});
 		// Lit's first render is a microtask after insertion, too late for
 		// `fragmentConnected`: without the page's slot the container has no box.

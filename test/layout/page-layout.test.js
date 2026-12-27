@@ -72,8 +72,8 @@ test("settles a range and reuses pages by position in a continued flow", async (
 		const { Fragmenter, LayoutHandler } = await import("@pagedjs/fragmentainers");
 		const calls = [];
 		class Probe extends LayoutHandler {
-			afterPage({ page, fragmentainer }) {
-				calls.push(fragmentainer.fragmentIndex);
+			afterPage({ page, fragmentainer, fragment }) {
+				calls.push({ index: fragmentainer.fragmentIndex, pageIndex: fragment.constraints.pageIndex });
 				page.append(document.createElement("aside"));
 			}
 		}
@@ -109,7 +109,7 @@ test("settles a range and reuses pages by position in a continued flow", async (
 		}
 		return { ...output, retainedSheet: document.adoptedStyleSheets.includes(styles) };
 	});
-	expect(result).toEqual({ reused: true, text: ["X", "B", "Z"], fragments: 3, first: false, calls: [5], retainedSheet: true });
+	expect(result).toEqual({ reused: true, text: ["X", "B", "Z"], fragments: 3, first: false, calls: [{ index: 5, pageIndex: 5 }], retainedSheet: true });
 });
 
 test("stops progressive composition at settlement and updates the changed pages", async ({ page }) => {

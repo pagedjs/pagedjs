@@ -529,6 +529,36 @@ test("settles page components before rendered and afterPreview", async ({ page }
 	]);
 });
 
+test("exposes pages on the flow and passes pages and flow to afterPreview", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { PagedPreview } = window.Paged;
+		const preview = new PagedPreview();
+		let hookArgs;
+		preview.hooks.afterPreview.register((pages, flow) => {
+			hookArgs = { pages, flow };
+		});
+		try {
+			const flow = await preview.preview(
+				"<p>one</p><p style='break-before: page'>two</p>",
+				[{ css: "@page { size:200px 200px; margin:0 }" }],
+			);
+			return {
+				flowPagesCount: flow.pages.length,
+				flowPagesMatch: flow.pages.every((el, i) => el === preview.pages[i]),
+				hookPagesMatch: hookArgs.pages.length === preview.pages.length
+					&& hookArgs.pages.every((el, i) => el === preview.pages[i]),
+				hookFlowMatches: hookArgs.flow === flow,
+			};
+		} finally { preview.destroy(); }
+	});
+	expect(result).toEqual({
+		flowPagesCount: 2,
+		flowPagesMatch: true,
+		hookPagesMatch: true,
+		hookFlowMatches: true,
+	});
+});
+
 test("preview without renderTo attaches a detached preview to the body", async ({ page }) => {
 	const result = await page.evaluate(async () => {
 		const { PagedPreview } = window.Paged;

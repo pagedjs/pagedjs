@@ -1,4 +1,4 @@
-import { LayoutHandler } from "@pagedjs/fragmentainers/handlers.js";
+import { Handler } from "./handler.js";
 import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import { composedScope } from "./footnoteSelectors.js";
 import {
@@ -46,7 +46,7 @@ const runningElementRules = [
  * selection. Each page's `@page` rules decide which box requests which
  * element; `afterPage` slots a clone of it into the page.
  */
-export class RunningElements extends LayoutHandler {
+export class RunningElements extends Handler {
 	static rules = runningElementRules;
 
 	#selectors = [];

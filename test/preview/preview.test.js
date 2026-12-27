@@ -3,17 +3,20 @@ import { pagedTest as test, expect } from "../browser-fixture.js";
 const PAGE_CSS = "@page { size: 300px 200px; margin: 10px; } p { margin: 0; }";
 
 test.describe("PagedPreview flow lifecycle", () => {
-	test("beforeFlow runs on the normalized fragment before layout and its mutations render", async ({
+	test("beforePreview runs on the normalized fragment before layout and its mutations render", async ({
 		page,
 	}) => {
 		const result = await page.evaluate(async (css) => {
-			const { PagedPreview } = window.Paged;
-			const previewer = new PagedPreview();
+			const { Handler, PagedPreview } = window.Paged;
 			let sawFragment = false;
-			previewer.hooks.beforeFlow.register((fragment) => {
-				sawFragment = fragment instanceof DocumentFragment;
-				fragment.querySelector("p").setAttribute("data-hooked", "");
-			});
+			class Mutate extends Handler {
+				async beforePreview({ content }) {
+					await Promise.resolve();
+					sawFragment = content instanceof DocumentFragment;
+					content.querySelector("p").setAttribute("data-hooked", "");
+				}
+			}
+			const previewer = new PagedPreview({ flow: { handlers: [Mutate] } });
 			await previewer.preview("<p>hello</p>", [{ css }], document.body);
 			const hooked = previewer.querySelector("p[data-hooked]") !== null;
 			previewer.destroy();

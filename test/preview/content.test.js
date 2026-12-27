@@ -4,13 +4,17 @@ const STYLES = [{ css: "@page { size:200px 200px; margin:0 } section { break-aft
 
 test("a second flow without content rejects and keeps the previous pages", async ({ page }) => {
 	const result = await page.evaluate(async (styles) => {
-		const { PagedPreview } = window.Paged;
-		const preview = new PagedPreview();
+		const { Handler, PagedPreview } = window.Paged;
 		let hooks = 0;
+		let armed = false;
+		class Count extends Handler {
+			beforePreview() { if (armed) hooks++; }
+			afterPreview() { if (armed) hooks++; }
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Count] } });
 		try {
 			await preview.preview("<section>a</section><section>b</section>", styles, document.body);
-			preview.hooks.beforePreview.register(() => hooks++);
-			preview.hooks.beforeFlow.register(() => hooks++);
+			armed = true;
 			const errors = [];
 			for (const call of [() => preview.flow(), () => preview.preview(undefined, styles)]) {
 				try { await call(); } catch (caught) { errors.push(`${caught.name}: ${caught.message}`); }
@@ -98,12 +102,15 @@ test("a passed element is moved out of its parent into the preview", async ({ pa
 
 test("preview() consumes the original body nodes once", async ({ page }) => {
 	const result = await page.evaluate(async () => {
-		const preview = new window.Paged.PagedPreview();
+		const { Handler, PagedPreview } = window.Paged;
 		const paragraph = document.createElement("p");
 		paragraph.textContent = "Book";
 		document.body.append(paragraph);
 		let original;
-		preview.hooks.beforeFlow.register((source) => { original = source.contains(paragraph); });
+		class Inspect extends Handler {
+			beforePreview({ content }) { original = content.contains(paragraph); }
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Inspect] } });
 		const { total } = await preview.preview();
 		return { original, total };
 	});

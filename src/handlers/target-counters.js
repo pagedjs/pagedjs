@@ -1,4 +1,5 @@
-import { LayoutHandler, isPseudoElement } from "@pagedjs/fragmentainers/handlers.js";
+import { isPseudoElement } from "@pagedjs/fragmentainers/handlers.js";
+import { Handler } from "./handler.js";
 import { CounterState, parseCounterDirective } from "@pagedjs/fragmentainers/fragmentation.js";
 import { formatCounter } from "@pagedjs/fragmentainers/styles.js";
 import { cssString, splitTopLevel, unquote } from "../utils/css.js";
@@ -72,7 +73,7 @@ const targetCounterRules = (allocate) => [
  * all segments were measured. A page composed before the passes ran shows the
  * settled value through its fragment container.
  */
-export class TargetCounters extends LayoutHandler {
+export class TargetCounters extends Handler {
 	/**
 	 * A fresh allocator per access keeps concurrent stylesheet builds from
 	 * sharing mutable allocation state. IDs are local to a build.

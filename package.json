@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@pagedjs/css-transformer": "^0.1.2",
-    "@pagedjs/fragmentainers": "^0.0.21",
+    "@pagedjs/fragmentainers": "^0.0.22",
     "lit": "^3.3.2"
   },
   "devDependencies": {

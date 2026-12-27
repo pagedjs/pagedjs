@@ -1,4 +1,4 @@
-import { LayoutHandler } from "@pagedjs/fragmentainers";
+import { Handler } from "./handler.js";
 import { FragmentFlow, findBreakBefore, findChildBreakToken, readCounterStyles } from "@pagedjs/fragmentainers/fragmentation.js";
 import { DOMLayoutNode } from "@pagedjs/fragmentainers/layout.js";
 import {
@@ -237,7 +237,7 @@ function usedFootnoteDisplay(display) {
  *
  * `footnote-display: inline` uses inline layout; `block` and `compact` use block.
  */
-export class Footnote extends LayoutHandler {
+export class Footnote extends Handler {
 	static rules = footnoteRules;
 
 	#footnoteMap = new Map();

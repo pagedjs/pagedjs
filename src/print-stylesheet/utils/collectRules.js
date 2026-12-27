@@ -7,12 +7,12 @@ import { coreRules } from "../rules/index.js";
  * rewrite and the runtime that consumes it are registered together. Rules
  * follow the order of the handlers, the same one the flow instantiates in.
  *
- * @param {Array<typeof import("@pagedjs/fragmentainers/handlers.js").LayoutHandler>} handlers
+ * @param {Array<typeof import("@pagedjs/fragmentainers/handlers.js").LayoutHandler | import("@pagedjs/fragmentainers/handlers.js").LayoutHandler>} handlers
  * @returns {Array<{ type: string, match: Function, transform: Function }>}
  */
 export function collectRules(handlers) {
 	return [
 		...coreRules,
-		...handlers.flatMap((Handler) => Handler.rules ?? []),
+		...handlers.flatMap((entry) => (typeof entry === "function" ? entry.rules : entry.constructor?.rules) ?? []),
 	];
 }

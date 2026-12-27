@@ -33,7 +33,7 @@ const PAGE_INDEX_MARKER = "--paged-page-index";
  */
 export class PrintStyleSheet extends CSSStyleSheet {
 	#pageData = [];
-	/** @type {Map<number, CSSStyleDeclaration>} Page-data index to its variable rule's style. */
+	/** @type {Map<import("./utils/pageData.js").PageRule, CSSStyleDeclaration>} Page rule to its variable rule's style. */
 	#variableStyles = new Map();
 	/** Layouts using the sheet: `adopt()` calls without their `release()`. */
 	#users = 0;
@@ -146,10 +146,29 @@ export class PrintStyleSheet extends CSSStyleSheet {
 	 * @returns {void}
 	 */
 	resolvePageContext(rootStyle) {
-		this.#pageData = resolvePageContextData(this.#pageData, rootStyle);
-		for (const [index, style] of this.#variableStyles) {
-			style.cssText = buildPagedVariableDeclarations(this.#pageData[index]).join(" ");
+		const previous = this.#pageData;
+		const kept = new Set(previous);
+		for (const [rule, style] of this.#variableStyles) {
+			if (!kept.has(rule)) {
+				style.cssText = "";
+				this.#variableStyles.delete(rule);
+			}
 		}
+		this.#pageData = resolvePageContextData(previous, rootStyle);
+		const next = new Map();
+		for (let i = 0; i < this.#pageData.length; i++) {
+			const rule = this.#pageData[i];
+			const declarations = buildPagedVariableDeclarations(rule);
+			let style = this.#variableStyles.get(previous[i]);
+			if (style) {
+				style.cssText = declarations.join(" ");
+			} else if (declarations.length) {
+				const pos = this.insertRule(`${buildPagedSelector(rule)} { ${declarations.join(" ")} }`, this.cssRules.length);
+				style = this.cssRules[pos].style;
+			}
+			if (style) next.set(rule, style);
+		}
+		this.#variableStyles = next;
 	}
 
 	/**
@@ -191,7 +210,8 @@ export class PrintStyleSheet extends CSSStyleSheet {
 			const index = parseInt(rule.style?.getPropertyValue(PAGE_INDEX_MARKER), 10);
 			if (index >= 0) {
 				rule.style.removeProperty(PAGE_INDEX_MARKER);
-				this.#variableStyles.set(index, rule.style);
+				const pageRule = this.#pageData[index];
+				if (pageRule) this.#variableStyles.set(pageRule, rule.style);
 			}
 			if (rule.cssRules) this.#collectVariableStyles(rule.cssRules);
 		}

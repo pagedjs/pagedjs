@@ -71,11 +71,14 @@ for (const supplied of [false, true]) {
 
 test("running headers retain publication styles in direct margin slots before preview resolves", async ({ page }) => {
 	const result = await page.evaluate(async () => {
-		const preview = new window.Paged.PagedPreview();
+		const { Handler, PagedPreview } = window.Paged;
 		let readyInHook = false;
-		preview.hooks.afterPreview.register(() => {
-			readyInHook = preview.pages[0].marginBoxes.topCenter.slottedElements.length === 1;
-		});
+		class Inspect extends Handler {
+			afterPreview({ pages }) {
+				readyInHook = pages[0].marginBoxes.topCenter.slottedElements.length === 1;
+			}
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Inspect] } });
 		await preview.preview(
 			"<header class='header'><strong>Running title</strong></header><p>Body</p>",
 			[{ css: `

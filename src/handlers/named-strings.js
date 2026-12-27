@@ -1,4 +1,5 @@
-import { LayoutHandler, isPseudoElement, pseudoFor } from "@pagedjs/fragmentainers/handlers.js";
+import { isPseudoElement, pseudoFor } from "@pagedjs/fragmentainers/handlers.js";
+import { Handler } from "./handler.js";
 import { quoteCssString, splitTopLevel, unquote } from "../utils/css.js";
 import { composedScope } from "./footnoteSelectors.js";
 import {
@@ -56,7 +57,7 @@ const namedStringRules = [
  * fragmentainer, which `<paged-page>` mirrors onto its host so the cascade
  * carries them into the margin boxes.
  */
-export class NamedStrings extends LayoutHandler {
+export class NamedStrings extends Handler {
 	static rules = namedStringRules;
 
 	#selectors = [];

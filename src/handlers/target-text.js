@@ -1,4 +1,5 @@
-import { LayoutHandler, pseudoFor } from "@pagedjs/fragmentainers/handlers.js";
+import { pseudoFor } from "@pagedjs/fragmentainers/handlers.js";
+import { Handler } from "./handler.js";
 import { cssString, splitTopLevel, unquote } from "../utils/css.js";
 import {
 	collectReferences,
@@ -55,7 +56,7 @@ const targetTextRules = (allocate) => [
  * invalidate the referencing elements. A page composed before the passes ran
  * shows the settled pseudo text through its fragment container.
  */
-export class TargetText extends LayoutHandler {
+export class TargetText extends Handler {
 	/**
 	 * A fresh allocator per access gives each stylesheet build its own
 	 * occurrence IDs and mutable allocation state.

@@ -1,4 +1,5 @@
 import { Fragmenter } from "@pagedjs/fragmentainers";
+import { Handler } from "./handler.js";
 import { Footnote } from "./footnote.js";
 import { PageCounter } from "./page-counter.js";
 import { NamedStrings } from "./named-strings.js";
@@ -11,7 +12,7 @@ import { TargetCounters } from "./target-counters.js";
  * Stylesheet builds collect their static rules; subsequent flows resolve
  * the catalog and create their own instances at layout initialization.
  *
- * @type {Array<typeof import("@pagedjs/fragmentainers").LayoutHandler>}
+ * @type {Array<typeof Handler>}
  */
 export const pagedHandlers = [
 	Footnote,
@@ -30,12 +31,13 @@ export const pagedHandlers = [
  * @returns {void}
  */
 export function registerHandlers(...handlers) {
-	for (const Handler of handlers) Fragmenter.handlers.register(Handler);
+	for (const entry of handlers) Fragmenter.handlers.register(entry);
 }
 
 registerHandlers(...pagedHandlers);
 
 export {
+	Handler,
 	Footnote,
 	PageCounter,
 	NamedStrings,

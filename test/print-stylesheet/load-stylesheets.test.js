@@ -51,6 +51,10 @@ test("explicit stylesheet entries preserve caller order and their URL bases", as
 		const sheet = await PrintStyleSheet.fromEntries([
 			{ css:"h1 { color:red; background-image:url(red.png) }", cssBaseURL:"https://publication.example/red/" },
 			"/test/fixtures/styles/blue.css",
+			{
+				"https://publication.example/green/book.css": "h1 { color:green; background-image:url(green.png) }",
+				"/orange/book.css": "h1 { color:orange; background-image:url(orange.png) }",
+			},
 			{ css:"h1 { color:purple; background-image:url(purple.png) }", cssBaseURL:"https://publication.example/purple/" },
 		]);
 		return [...sheet.cssRules].filter((rule) => rule.selectorText === "h1").map((rule) => ({ color:rule.style.color, image:rule.style.backgroundImage }));
@@ -58,6 +62,8 @@ test("explicit stylesheet entries preserve caller order and their URL bases", as
 	expect(result).toEqual([
 		{ color:"red", image:"url(\"https://publication.example/red/red.png\")" },
 		{ color:"blue", image:"" },
+		{ color:"green", image:"url(\"https://publication.example/green/green.png\")" },
+		{ color:"orange", image:`url("${new URL("/orange/orange.png", page.url())}")` },
 		{ color:"purple", image:"url(\"https://publication.example/purple/purple.png\")" },
 	]);
 });

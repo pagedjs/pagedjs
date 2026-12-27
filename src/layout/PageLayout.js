@@ -55,12 +55,13 @@ export class PageLayout {
 	 *   A prepared stylesheet, which several layouts can share: it stays adopted
 	 *   until the last of them is destroyed. A sheet the caller adopted stays
 	 *   adopted after that as well.
+	 * @param {string} [options.cspNonce] - Nonce for the generated print stylesheet.
 	 * @param {(pageData: Object[]) => void} [options.onPageData] - Called with
 	 *   the resolved page rules before the resolver is built from them.
 	 * @param {(resolver: PageResolver) => void} [options.onResolver] - Called
 	 *   with the page resolver before the Fragmenter is created.
 	 */
-	constructor(source, { styles, onPageData, onResolver, ...options }) {
+	constructor(source, { styles, cspNonce, onPageData, onResolver, ...options }) {
 		try {
 			styles.adopt();
 			this.#styles = styles;
@@ -68,6 +69,7 @@ export class PageLayout {
 
 			this.#pageData = styles.toJSON();
 			this.#pageStyle = document.createElement("style");
+			if (cspNonce) this.#pageStyle.nonce = cspNonce;
 			this.#pageStyle.dataset.pagedjsIgnore = "";
 			// The reset stays out of the adopted sheet, which is rewritten onto
 			// publication bodies.

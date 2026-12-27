@@ -30,15 +30,13 @@ const ready = new Promise((resolve) => {
  *   has rendered, receiving the completed flow.
  * @property {HTMLElement|DocumentFragment|string} [content] - Content to
  *   render: an element, a fragment, or a string parsed as HTML. Defaults to
- *   the body's children, moved into a fragment. The render consumes it, so a
- *   passed element is moved out of the document.
- * @property {string[]} [stylesheets] - Array of stylesheet URLs or paths.
+ *   the body's children.
+ * @property {Array<string|Object>} [stylesheets] - Stylesheet URLs or inline CSS.
  * @property {HTMLElement|string} [renderTo=document.body] - Element to render
  *   the output into, or a selector resolved against `document`; a selector
  *   that matches nothing rejects the preview with a `TypeError`.
  * @property {Object} [settings] - Options forwarded to the `PagedPreview`
- *   constructor: `removeStyles`, `flow`, and `rules` (extra `CssTransformer`
- *   rules applied to every stylesheet it builds).
+ *   constructor.
  */
 
 /** @type {PagedConfig} */
@@ -47,20 +45,8 @@ const config = window.PagedConfig || {};
 const previewer = new Paged.PagedPreview(config.settings);
 const { preview } = previewer;
 
-function takeContent() {
-	if (config.content) return config.content;
-	const content = document.createDocumentFragment();
-	while (document.body.firstChild) {
-		content.appendChild(document.body.firstChild);
-	}
-	return content;
-}
-
-previewer.preview = async (content, stylesheets = config.stylesheets, renderTo = config.renderTo) => {
-	// Once connected, the preview is part of the body.
-	if (!previewer.isConnected) content ??= previewer.content ?? takeContent();
-	return preview.call(previewer, content, stylesheets, renderTo);
-};
+previewer.preview = (content, stylesheets = config.stylesheets, renderTo = config.renderTo) =>
+	preview.call(previewer, content ?? previewer.content ?? config.content, stylesheets, renderTo);
 
 ready.then(async () => {
 	if (config.before) {
@@ -71,11 +57,7 @@ ready.then(async () => {
 		return;
 	}
 
-	const flow = await previewer.preview(
-		takeContent(),
-		config.stylesheets,
-		config.renderTo ?? document.body,
-	);
+	const flow = await previewer.preview();
 
 	if (config.after) {
 		await config.after(flow);

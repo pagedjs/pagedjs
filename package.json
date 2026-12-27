@@ -33,6 +33,7 @@
   },
   "scripts": {
     "build": "vite build && vite build --mode polyfill",
+    "benchmark": "node benchmark/run.js",
     "start": "vite",
     "test": "playwright test --config test/playwright.config.js",
     "specs": "npm run build && playwright test --config specs/playwright.config.js",

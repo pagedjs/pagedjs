@@ -33,10 +33,11 @@
   },
   "scripts": {
     "build": "vite build && vite build --mode polyfill",
+    "benchmark": "node benchmark/run.js",
     "start": "vite",
     "test": "playwright test --config test/playwright.config.js",
     "specs": "npm run build && playwright test --config specs/playwright.config.js",
-    "lint": "eslint src test specs",
+    "lint": "eslint src test specs benchmark eslint.config.js vite.config.js",
     "docker-build": "docker build -t pagedmedia/pagedjs .",
     "docker-test": "docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser pagedmedia/pagedjs npm test",
     "docker-specs": "mkdir -p test-results && docker build -t pagedmedia/pagedjs . && docker run --rm --ipc=host --user pwuser -v \"$(pwd)/specs:/home/pwuser/pagedjs/specs\" -v \"$(pwd)/test-results:/home/pwuser/pagedjs/test-results\" -e PAGED_PDF_REVIEW pagedmedia/pagedjs npm run specs",

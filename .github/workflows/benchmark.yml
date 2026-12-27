@@ -1,0 +1,113 @@
+name: Benchmark
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: benchmark-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/checkout@v6
+        with:
+          repository: pagedjs/pagedjs-examples
+          ref: e184df51733724409e435bd64c5b326a08e3d30f
+          path: books
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: npm ci && npm run build
+        working-directory: base
+      - run: npm ci && npm run build
+        working-directory: pr
+      - run: npx playwright install --with-deps chromium
+        working-directory: pr
+
+      - name: Compare base and PR
+        id: compare
+        working-directory: pr
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          report="$RUNNER_TEMP/benchmark.md"
+          summary="$RUNNER_TEMP/summary.md"
+          echo 'Overall time is the sum of the styled book medians. Changes under 1% overall are shown as neutral.' > "$report"
+          echo >> "$report"
+          echo "Base ${BASE_SHA:0:7} → PR ${HEAD_SHA:0:7}" >> "$report"
+          echo >> "$report"
+          npm run --silent benchmark -- --compare ../base --summary "$summary" ../books/*/index.html >> "$report" || status=$?
+          if [ "$status" != 0 ]; then
+            echo "**Benchmark failed.** See the workflow log." > "$summary"
+          fi
+          echo >> "$summary"
+          cat "$summary" "$report" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'report<<END_REPORT'
+            cat "$summary"
+            echo '<details><summary>Full benchmark results</summary>'
+            echo
+            cat "$report"
+            echo
+            echo '</details>'
+            echo END_REPORT
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+  comment:
+    needs: benchmark
+    if: >-
+      !cancelled() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          REPORT: ${{ needs.benchmark.outputs.report }}
+        with:
+          script: |
+            const marker = "<!-- pagedjs-benchmark -->";
+            const issue = { ...context.repo, issue_number: context.issue.number };
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const report = process.env.REPORT || `**Benchmark failed.** [View workflow log](${run})`;
+            const body = marker + "\n" + report;
+            const api = github.rest.issues;
+            const comments = await github.paginate(api.listComments, { ...issue, per_page: 100 });
+            const previous = comments.find(c =>
+              c.user.login === "github-actions[bot]" && c.body.startsWith(marker)
+            );
+            if (previous) {
+              await api.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else {
+              await api.createComment({ ...issue, body });
+            }

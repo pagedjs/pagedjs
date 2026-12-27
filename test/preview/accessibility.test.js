@@ -1,0 +1,91 @@
+import { pagedTest as test, expect } from "../browser-fixture.js";
+import { readStructure } from "../fixtures/structure-tree.js";
+
+const PAGE = `
+	@page { size: 300px 200px; margin: 30px 20px; }
+	body, p, h1, h2, ul, ol { margin: 0; }
+	body { font: 12px/20px monospace; }
+`;
+
+async function structureOf(page, html, css) {
+	await page.evaluate(async ({ html, css }) => {
+		window.accessibilityPreview = new window.Paged.PagedPreview();
+		await window.accessibilityPreview.preview(html, [{ css }], document.body);
+		await window.accessibilityPreview.document.updateComplete;
+	}, { html, css: PAGE + css });
+	return readStructure(page);
+}
+
+test.describe("structure of the printed PDF", () => {
+	test("margin links are accessible in preview and excluded from PDF tags", async ({ page }) => {
+		const { roles, outline, untagged } = await structureOf(page, `
+			<h2 class="running">Runner <a href="https://example.com/">link</a></h2>
+			<h1>Title</h1><p style="break-before: page">Text</p>
+		`, `
+			@page { marks: crop cross; @top-left { content: element(head); } @bottom-left { content: "Page " counter(page); } }
+			.running { position: running(head); font-size: 10px; }
+		`);
+		await expect(page.getByRole("link", { name: "link" })).toHaveCount(2);
+		expect(roles.H2).toBeUndefined();
+		expect(roles.Link).toBeUndefined();
+		expect(outline).toEqual(["Title"]);
+		for (const text of untagged) expect(text).toContain("Runner link");
+		expect(untagged[1]).toContain("Page 2");
+	});
+
+	test("a footnote call links to its note, which is a labelled list item", async ({ page }) => {
+		const { tagged, untagged } = await structureOf(page, `
+			<p>One<span class="note" id="a">First note.</span> two<aside class="note">Second note.</aside></p>
+		`, ".note { float: footnote; }");
+		expect(tagged("Link")).toEqual(["1", "2"]);
+		expect(tagged("L")).toHaveLength(1);
+		expect(tagged("Lbl").map((text) => text.trim())).toEqual(["1.", "2."]);
+		expect(tagged("LI").map((text) => text.replace(/\s+/g, " "))).toEqual(["1. First note.", "2. Second note."]);
+		expect(untagged.join("").trim()).toBe("");
+
+		const targets = await page.evaluate(() =>
+			[...document.querySelectorAll("paged-page footnote-call a")].map((link) => {
+				const note = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+				return [note?.textContent, getComputedStyle(link).textDecorationLine];
+			}),
+		);
+		expect(targets).toEqual([["First note.", "none"], ["Second note.", "none"]]);
+	});
+
+	test("important layered styles for links do not reach a footnote call", async ({ page }) => {
+		const { tagged } = await structureOf(page, "<p>One<span class=\"note\">Note.</span></p>", `
+			.note { float: footnote; }
+			@layer base {
+				a[href] { color: red !important; }
+				a[href]::after { content: " (" attr(href) ")" !important; }
+			}
+		`);
+		expect(tagged("Link")).toEqual(["1"]);
+		expect(await page.evaluate(() => getComputedStyle(document.querySelector("paged-page footnote-call a")).color))
+			.toBe("rgb(0, 0, 0)");
+	});
+
+	test("a note that is a table or a link keeps its own structure", async ({ page }) => {
+		const table = await structureOf(page,
+			"<div>One<table class=\"note\"><tr><th>Key</th><td>Value</td></tr></table></div>", ".note { float: footnote; }");
+		expect(table.roles).toMatchObject({ Table: 1 });
+		expect(table.roles.L).toBeUndefined();
+		await page.evaluate(() => window.accessibilityPreview.destroy());
+		const link = await structureOf(page,
+			"<p>Two<a class=\"note\" href=\"https://example.com/\">Site</a></p>", ".note { float: footnote; }");
+		expect(link.tagged("Link")).toEqual(["1", "1. Site"]);
+		expect(link.roles.L).toBeUndefined();
+	});
+
+	test("page references are tagged", async ({ page }) => {
+		const { tagged, untagged } = await structureOf(page, `
+			<p><a href="#two">See</a></p>
+			<h1>One</h1><h1 id="two">Two</h1>
+		`, `
+			h1 { break-before: page; }
+			a::after { content: " p. " target-counter(attr(href), page) ", " target-text(attr(href)); }
+		`);
+		expect(tagged("Link")).toEqual(["See p. 3, Two"]);
+		expect(untagged.join("").trim()).toBe("");
+	});
+});

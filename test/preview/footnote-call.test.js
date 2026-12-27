@@ -111,20 +111,26 @@ test.describe("the footnote call is separate from the note", () => {
 		expect(await calls(page)).toMatchObject([NEUTRAL]);
 	});
 
-	test("a note split over pages keeps its id on the first slice alone", async ({ page }) => {
+	test("a note split over pages keeps its id on the first slice, and each slice owns the next", async ({ page }) => {
 		await render(page, `<p>Main<span id="n1" class="fn">${"Note line<br>".repeat(30)}</span> tail.</p>`, `${PAGE}
 			.fn { float: footnote; }
 		`);
 		const slices = await page.evaluate(() =>
 			[...window.__footnoteCallPreview.querySelectorAll("[data-footnote-area] > .fn")].map((slice) => ({
-				id: slice.getAttribute("id"),
+				id: slice.id,
+				role: slice.getAttribute("role"),
+				areaRole: slice.parentElement.getAttribute("role"),
+				owns: slice.getAttribute("aria-owns"),
 				first: slice.hasAttribute("data-footnote-marker"),
 				continues: slice.getAttribute("data-footnote-continuation"),
 			})),
 		);
 		expect(slices.length).toBeGreaterThan(1);
-		expect(slices[0]).toEqual({ id: "n1", first: true, continues: null });
-		for (const slice of slices.slice(1)) expect(slice).toEqual({ id: null, first: false, continues: "fn-0" });
+		expect(slices[0]).toMatchObject({ id: "n1", role: "listitem", areaRole: "list", first: true, continues: null });
+		for (const [index, slice] of slices.slice(1).entries()) {
+			expect(slice).toMatchObject({ id: `n1~${index + 2}`, role: "generic", areaRole: null, first: false, continues: "fn-0" });
+		}
+		expect(slices.map(({ owns }) => owns)).toEqual([...slices.slice(1).map(({ id }) => id), null]);
 	});
 
 	test("a footnote between top-level blocks forces no page break", async ({ page }) => {
@@ -261,10 +267,33 @@ test.describe("::footnote-call selects by the note", () => {
 		expect(await renderedText(page, "paged-page [data-footnote-call='fn-0']")).toBe("1");
 		expect(await renderedText(page, "paged-page [data-footnote-call='fn-2']")).toBe("3");
 		const style = await page.evaluate(() => {
-			const after = getComputedStyle(window.__footnoteCallPreview.querySelector("[data-footnote-call]"), "::after");
-			return { position: after.fontVariantPosition, content: after.content };
+			const link = window.__footnoteCallPreview.querySelector("[data-footnote-call] a");
+			return { position: getComputedStyle(link.parentElement).fontVariantPosition, text: link.textContent };
 		});
-		expect(style).toEqual({ position: "super", content: "counter(footnote)" });
+		expect(style).toEqual({ position: "super", text: "1" });
+	});
+
+	test("a nested call rule replaces the default number", async ({ page }) => {
+		await render(page, HTML, `${FLOAT}
+			.fn { &::footnote-call { content: "[" counter(footnote) "]"; font-variant-position: normal; color: ${RED}; } }`);
+		const result = await page.evaluate(() => {
+			const number = window.__footnoteCallPreview.querySelector("[data-footnote-call] frag-pseudo");
+			const { color, fontVariantPosition } = getComputedStyle(number);
+			return { text: number.textContent, color, fontVariantPosition };
+		});
+		expect(result).toEqual({ text: "[1]", color: RED, fontVariantPosition: "normal" });
+	});
+
+	test("a counter style the author redefines numbers the call and the note", async ({ page }) => {
+		await render(page, HTML, `${FLOAT}
+			@counter-style lower-alpha { system: cyclic; symbols: "*" "+"; suffix: " "; }
+			::footnote-call { content: counter(footnote, lower-alpha); }
+			::footnote-marker { content: counter(footnote, lower-alpha) " "; }`);
+		expect(await renderedText(page, "paged-page [data-footnote-call='fn-0']")).toBe("*");
+		expect(await page.evaluate(() => {
+			const note = window.__footnoteCallPreview.querySelector("[data-footnote-marker]");
+			return getComputedStyle(note, "::marker").content;
+		})).toBe("counter(footnote, lower-alpha) \" \"");
 	});
 });
 

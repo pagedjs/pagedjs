@@ -309,6 +309,12 @@ export class PagedPage extends LitElement {
       grid-row: 2/5;
     }
 
+    @media print {
+      .page-margins {
+        interactivity: inert;
+      }
+    }
+
     /*
       Make slotted content of page-margins render as a subgrid;
      */
@@ -641,7 +647,7 @@ export class PagedPage extends LitElement {
 	render() {
 		return html`
 			<div class="sheet">
-				<div class="page-marks">${this.#renderMarks()}</div>
+				<div class="page-marks" aria-hidden="true">${this.#renderMarks()}</div>
 				<div class="page-margins">
 					<slot name="margins">
 						${PagedMargins.renderBoxes(this.marginBoxNames)}

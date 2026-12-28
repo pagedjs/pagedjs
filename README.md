@@ -35,7 +35,7 @@ const flow = await preview.preview(content, ["path/to/css/file.css"], document.b
 console.log("Rendered", flow.fragments.length, "pages.");
 ```
 
-Options, events, and `preview.hooks` are documented in [`src/preview/PagedPreview.js`](src/preview/PagedPreview.js).
+Options and events are documented in [`src/preview/PagedPreview.js`](src/preview/PagedPreview.js).
 
 ## Polyfill
 
@@ -99,21 +99,28 @@ Handlers extend Paged.js with custom CSS transformations, DOM preparation, and
 per-page layout or composition hooks. Paged.js implements its own paged-media
 features (`Footnote`, `PageCounter`, `NamedStrings`, `RunningElements`,
 `TargetText`, `TargetCounters` in [`src/handlers/`](src/handlers/)) on the same
-`LayoutHandler` interface.
+`Handler` interface.
 
 Register handlers with `registerHandlers()` before `preview()`. With the
-polyfill, call `Paged.registerHandlers()` in a script after it. Handler hooks
-are synchronous; async work runs in `PagedConfig.before` or `preview.hooks`.
+polyfill, call `Paged.registerHandlers()` in a script after it. Extend `Handler`
+(which extends `LayoutHandler`) to use Paged.js's `beforePreview`,
+`prepareStyleSheet`, `afterPage`, and `afterPreview` hooks alongside
+Fragmentainers' layout hooks. `beforePreview`, `prepareStyleSheet`, and
+`afterPreview` support `async` work; layout-time hooks are synchronous.
 
 ```js
-import { LayoutHandler, registerHandlers } from "pagedjs";
+import { Handler, registerHandlers } from "pagedjs";
 
-class MyHandler extends LayoutHandler {
+class MyHandler extends Handler {
 	// CSS transformer rules
 	// type: "declaration" | "function" | "at-rule" | "media-query" | "rule" | "selector" | "pseudo" | "url"
 	static rules = [/* { type, match, transform } */];
 
-	// After flow construction
+	// Before stylesheets are collected and layout starts (may be async)
+	async beforePreview({ content }) {}
+	// After PrintStyleSheet is built and before Paginator starts (may be async)
+	async prepareStyleSheet({ styles }) {}
+	// After flow construction (this.context is attached here)
 	init({ options }) {}
 	// Per surviving CSS rule and its enclosing conditions
 	matchRule({ rule, wrappers }) {}
@@ -131,10 +138,10 @@ class MyHandler extends LayoutHandler {
 	afterFlow({ fragments, locate }) {}
 	// After rendering a <fragment-container>
 	afterRender({ element, fragment }) {}
-	// After PagedPreview builds a <paged-page>
-	afterPage({ page, fragmentainer }) {}
-	// Once every page is finished
-	afterRendered({ pages, flow }) {}
+	// After Paginator builds a <paged-page>
+	afterPage({ page, fragmentainer, fragment }) {}
+	// Once every page has settled (may be async)
+	async afterPreview({ pages, flow }) {}
 	// Undo prepareContent changes when restoring source
 	restoreContent({ content }) {}
 	// When the flow is destroyed

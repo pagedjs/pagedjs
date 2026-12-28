@@ -28,8 +28,9 @@ for (const [name, sheets, expected] of [
 	});
 }
 
-test("collects document then detached body styles, including beforeFlow changes", async ({ page }) => {
+test("collects document then detached body styles, including beforePreview changes", async ({ page }) => {
 	const colors = await page.evaluate(async () => {
+		const { Handler, PagedPreview } = window.Paged;
 		const head = document.createElement("style");
 		head.textContent = "h1 { color: red }";
 		document.head.append(head);
@@ -37,12 +38,14 @@ test("collects document then detached body styles, including beforeFlow changes"
 		const source = document.createElement("section");
 		source.innerHTML = "<style>h1 { color: blue }</style><h1>Detached publication</h1>";
 		detached.append(source);
-		const preview = new window.Paged.PagedPreview();
-		preview.hooks.beforeFlow.register((fragment) => {
-			const style = document.createElement("style");
-			style.textContent = "h1 { color: purple }";
-			fragment.append(style);
-		});
+		class AddStyle extends Handler {
+			beforePreview({ content }) {
+				const style = document.createElement("style");
+				style.textContent = "h1 { color: purple }";
+				content.append(style);
+			}
+		}
+		const preview = new PagedPreview({ flow: { handlers: [AddStyle] } });
 		try {
 			await preview.preview(detached, undefined, document.body);
 			return [...preview.querySelectorAll("h1")].map((element) => getComputedStyle(element).color);

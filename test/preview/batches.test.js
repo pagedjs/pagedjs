@@ -15,11 +15,11 @@ for (const [label, method, yieldInterval, inserted, yields] of [
 ]) {
 	test(`inserts ${label} batches with ordered page events that count the pages inserted`, async ({ page }) => {
 		const result = await page.evaluate(async ({ method, yieldInterval }) => {
-			const { PagedPreview, Fragmenter, LayoutHandler } = window.Paged;
+			const { PagedPreview, Fragmenter, Handler } = window.Paged;
 			const interval = PagedPreview.yieldInterval;
 			if (yieldInterval !== undefined) PagedPreview.yieldInterval = yieldInterval;
 			let composed = 0;
-			class Probe extends LayoutHandler {
+			class Probe extends Handler {
 				init() { this.context.registerLayoutPass(1); }
 				afterRender() { composed++; }
 			}
@@ -301,18 +301,20 @@ for (const [method, shown] of [["preview", "AB"], ["render", ""]]) {
 for (const mechanism of ["scheduler.yield", "setTimeout"]) {
 	test(`destroy between batches cancels continuation and completion hooks (${mechanism})`, async ({ page }) => {
 		const result = await page.evaluate(async (mechanism) => {
-			const { PagedPreview } = window.Paged;
+			const { Handler, PagedPreview } = window.Paged;
 			if (mechanism === "setTimeout") Object.defineProperty(window, "scheduler", { value: undefined, configurable: true });
 			const interval = PagedPreview.yieldInterval;
 			PagedPreview.yieldInterval = 0;
-			const preview = new PagedPreview();
 			let events = 0, rendered = 0, after = 0;
+			class Count extends Handler {
+				afterPreview() { after++; }
+			}
+			const preview = new PagedPreview({ flow: { handlers: [Count] } });
 			// Microtask: runs once the flow suspends in the yield after page 3.
 			preview.addEventListener("page", () => {
 				if (++events === 3) queueMicrotask(() => preview.destroy());
 			});
 			preview.addEventListener("rendered", () => rendered++);
-			preview.hooks.afterPreview.register(() => after++);
 			let error;
 			try {
 				await preview.preview("<section>x</section>".repeat(100), [{ css: "@page { size:200px 200px; margin:0 } section { break-after:page }" }], document.body);
@@ -337,11 +339,11 @@ for (const mechanism of ["scheduler.yield", "setTimeout"]) {
 for (const [label, visibleFrom] of [["hidden", Infinity], ["becoming visible", 3]]) {
 	test(`${label} renders insert in order and ${label === "hidden" ? "never yield" : "resume yielding"}`, async ({ page }) => {
 		const result = await page.evaluate(async (visibleFrom) => {
-			const { PagedPreview, Fragmenter, LayoutHandler } = window.Paged;
+			const { PagedPreview, Fragmenter, Handler } = window.Paged;
 			let state = "hidden";
 			Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
 			let composed = 0;
-			class Probe extends LayoutHandler {
+			class Probe extends Handler {
 				afterRender() { if (++composed === visibleFrom) state = "visible"; }
 			}
 			const handlers = Fragmenter.handlers;
@@ -388,7 +390,7 @@ for (const [label, visibleFrom] of [["hidden", Infinity], ["becoming visible", 3
 for (const trigger of ["page", "afterRender"]) {
 	test(`destroy from ${trigger} cancels a hidden render`, async ({ page }) => {
 		const result = await page.evaluate(async (trigger) => {
-			const { PagedPreview, Fragmenter, LayoutHandler } = window.Paged;
+			const { PagedPreview, Fragmenter, Handler } = window.Paged;
 			Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
 			let yields = 0;
 			const native = scheduler.yield;
@@ -397,10 +399,11 @@ for (const trigger of ["page", "afterRender"]) {
 			PagedPreview.yieldInterval = 0;
 			const preview = new PagedPreview();
 			let composed = 0, events = 0, rendered = 0, after = 0;
-			class Probe extends LayoutHandler {
+			class Probe extends Handler {
 				afterRender() {
 					if (++composed === 3 && trigger === "afterRender") preview.destroy();
 				}
+				afterPreview() { after++; }
 			}
 			const handlers = Fragmenter.handlers;
 			Fragmenter.handlers = [...handlers, Probe];
@@ -408,7 +411,6 @@ for (const trigger of ["page", "afterRender"]) {
 				if (++events === 3 && trigger === "page") preview.destroy();
 			});
 			preview.addEventListener("rendered", () => rendered++);
-			preview.hooks.afterPreview.register(() => after++);
 			let error;
 			try {
 				await preview.preview("<section>x</section>".repeat(100), [{ css: "@page { size:200px 200px; margin:0 } section { break-after:page }" }], document.body);
@@ -429,11 +431,13 @@ for (const trigger of ["page", "afterRender"]) {
 
 test("background rendering coalesces concurrent flow calls without animation frames", async ({ page }) => {
 	const result = await page.evaluate(async () => {
-		const { PagedPreview } = window.Paged;
-		const preview = new PagedPreview();
-		document.body.append(preview);
+		const { Handler, PagedPreview } = window.Paged;
 		let calls = 0;
-		preview.hooks.beforeFlow.register(() => calls++);
+		class Count extends Handler {
+			beforePreview() { calls++; }
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Count] } });
+		document.body.append(preview);
 		const raf = window.requestAnimationFrame;
 		window.requestAnimationFrame = () => 0;
 		Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
@@ -451,30 +455,56 @@ test("background rendering coalesces concurrent flow calls without animation fra
 	expect(result).toEqual({ same: true, calls: 1, pages: 65 });
 });
 
-for (const stage of ["beforePreview", "size"]) {
+for (const stage of ["beforePreview", "prepareStyleSheet", "size"]) {
 	test(`destroy during ${stage} prevents subsequent rendering`, async ({ page }) => {
 		const result = await page.evaluate(async (stage) => {
-			const { PagedPreview } = window.Paged;
-			const preview = new PagedPreview();
-			if (stage === "beforePreview") preview.hooks.beforePreview.register(async () => {
-				await Promise.resolve();
-				preview.destroy();
-			});
-			else preview.addEventListener(stage, () => preview.destroy());
+			const { Handler, PagedPreview } = window.Paged;
+			let destroyed = 0;
+			class Cancel extends Handler {
+				async beforePreview() {
+					if (stage !== "beforePreview") return;
+					await Promise.resolve();
+					preview.destroy();
+				}
+				async prepareStyleSheet() {
+					if (stage !== "prepareStyleSheet") return;
+					await Promise.resolve();
+					preview.destroy();
+				}
+				destroy() { destroyed++; }
+			}
+			const preview = new PagedPreview({ flow: { handlers: [Cancel] } });
+			if (stage === "size") preview.addEventListener(stage, () => preview.destroy());
 			let error;
 			try { await preview.preview("<p>x</p>", [{ css: "@page { size:200px 200px }" }], document.body); }
 			catch (caught) { error = caught.name; }
-			return { error, pages: preview.pages.length, flow: preview.currentFlow, connected: preview.isConnected };
+			return {
+				error,
+				pages: preview.pages.length,
+				flow: preview.currentFlow,
+				connected: preview.isConnected,
+				destroyed,
+				sheets: document.adoptedStyleSheets.length,
+			};
 		}, stage);
-		expect(result).toEqual({ error: "AbortError", pages: 0, flow: null, connected: false });
+		expect(result).toEqual({ error: "AbortError", pages: 0, flow: null, connected: false, destroyed: 1, sheets: 0 });
 	});
 }
 
-test("settles page components before rendered and afterPreview", async ({ page }) => {
+test("settles page components before afterPreview and rendered", async ({ page }) => {
 	const result = await page.evaluate(async (css) => {
-		const { PagedPreview } = window.Paged;
-		const previewer = new PagedPreview();
+		const { Handler, PagedPreview } = window.Paged;
 		const order = [];
+		class Inspect extends Handler {
+			afterPreview({ pages }) {
+				order.push(
+					pages[0].marginBoxes.topCenter
+						? "afterPreview:ready"
+						: "afterPreview:missing",
+				);
+			}
+		}
+		const previewer = new PagedPreview({ flow: { handlers: [Inspect] } });
 		let releasePage;
 		const pageReleased = new Promise((resolve) => {
 			releasePage = resolve;
@@ -501,13 +531,6 @@ test("settles page components before rendered and afterPreview", async ({ page }
 					: "rendered:missing",
 			);
 		});
-		previewer.hooks.afterPreview.register(() => {
-			order.push(
-				previewer.pages[0].marginBoxes.topCenter
-					? "afterPreview:ready"
-					: "afterPreview:missing",
-			);
-		});
 
 		const preview = previewer.preview("<p>hello</p>", [{ css }], document.body);
 		await pageWasAdded;
@@ -524,9 +547,46 @@ test("settles page components before rendered and afterPreview", async ({ page }
 	expect(result.beforePageSettled).toEqual(["page"]);
 	expect(result.afterPageSettled).toEqual([
 		"page",
-		"rendered:ready",
 		"afterPreview:ready",
+		"rendered:ready",
 	]);
+});
+
+test("exposes pages on the flow and passes pages and flow to afterPreview", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { Handler, PagedPreview } = window.Paged;
+		let hookArgs;
+		let awaited = false;
+		class Inspect extends Handler {
+			async afterPreview({ pages, flow }) {
+				await Promise.resolve();
+				awaited = true;
+				hookArgs = { pages, flow };
+			}
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Inspect] } });
+		try {
+			const flow = await preview.preview(
+				"<p>one</p><p style='break-before: page'>two</p>",
+				[{ css: "@page { size:200px 200px; margin:0 }" }],
+			);
+			return {
+				awaited,
+				flowPagesCount: flow.pages.length,
+				flowPagesMatch: flow.pages.every((el, i) => el === preview.pages[i]),
+				hookPagesMatch: hookArgs.pages.length === preview.pages.length
+					&& hookArgs.pages.every((el, i) => el === preview.pages[i]),
+				hookFlowMatches: hookArgs.flow === flow,
+			};
+		} finally { preview.destroy(); }
+	});
+	expect(result).toEqual({
+		awaited: true,
+		flowPagesCount: 2,
+		flowPagesMatch: true,
+		hookPagesMatch: true,
+		hookFlowMatches: true,
+	});
 });
 
 test("preview without renderTo attaches a detached preview to the body", async ({ page }) => {
@@ -571,10 +631,12 @@ test("preview resolves a renderTo selector against the document", async ({ page 
 
 test("preview rejects a renderTo selector that matches nothing before rendering", async ({ page }) => {
 	const result = await page.evaluate(async () => {
-		const { PagedPreview } = window.Paged;
-		const preview = new PagedPreview();
+		const { Handler, PagedPreview } = window.Paged;
 		let hooked = false;
-		preview.hooks.beforePreview.register(() => { hooked = true; });
+		class Probe extends Handler {
+			beforePreview() { hooked = true; }
+		}
+		const preview = new PagedPreview({ flow: { handlers: [Probe] } });
 		try {
 			await preview.preview("<p>x</p>", [{ css: "@page { size:200px 200px; margin:0 }" }], "#missing-target");
 			return { error: null };

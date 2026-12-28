@@ -10,7 +10,7 @@ export default [
 			globals: {
 				...globals.browser,
 				...globals.node,
-				...globals.es2021,
+				...globals.es2025,
 			},
 		},
 		rules: {

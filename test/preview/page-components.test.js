@@ -197,30 +197,41 @@ test.describe("page component plumbing", () => {
 		expect(result).toEqual({ contentArea: true, footnotesArea: true });
 	});
 
-	test("calls each handler's afterPage with the page and its fragmentainer", async ({ page }) => {
+	test("calls each handler's afterPage with the page, fragmentainer and fragment", async ({ page }) => {
 		const result = await page.evaluate(async () => {
 			const { PagedPreview, Fragmenter, LayoutHandler } = window.Paged;
 			const calls = [];
 			class Probe extends LayoutHandler {
-				afterPage({ page, fragmentainer }) {
-					calls.push(page.localName === "paged-page" && fragmentainer.parentElement === page);
+				afterPage({ page, fragmentainer, fragment }) {
+					calls.push({
+						page: page.localName === "paged-page" && fragmentainer.parentElement === page,
+						fragment,
+						hasBreakToken: fragment?.breakToken != null,
+					});
 				}
 			}
 			const handlers = Fragmenter.handlers;
 			Fragmenter.handlers = [...handlers, Probe];
 			const preview = new PagedPreview();
 			try {
-				await preview.preview(
+				const flow = await preview.preview(
 					"<p>one</p><p style='break-before: page'>two</p>",
 					[{ css: "@page { size: 300px 200px; margin: 0; }" }],
 					document.body,
 				);
-				return calls;
+				return calls.map(({ page, fragment, hasBreakToken }, index) => ({
+					page,
+					matchesFragment: fragment === flow.fragments[index],
+					hasBreakToken,
+				}));
 			} finally {
 				preview.destroy();
 				Fragmenter.handlers = handlers;
 			}
 		});
-		expect(result).toEqual([true, true]);
+		expect(result).toEqual([
+			{ page: true, matchesFragment: true, hasBreakToken: true },
+			{ page: true, matchesFragment: true, hasBreakToken: false },
+		]);
 	});
 });

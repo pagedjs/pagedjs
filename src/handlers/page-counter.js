@@ -1,4 +1,4 @@
-import { LayoutHandler } from "@pagedjs/fragmentainers";
+import { Handler } from "./handler.js";
 
 /**
  * Mirrors the engine's page counter onto each composed fragmentainer.
@@ -8,7 +8,7 @@ import { LayoutHandler } from "@pagedjs/fragmentainers";
  *
  * PagedDocument publishes the separate --paged-page-count total after layout.
  */
-export class PageCounter extends LayoutHandler {
+export class PageCounter extends Handler {
 	/**
 	 * Publish the resolved page value for PagedPage's counter scope.
 	 *

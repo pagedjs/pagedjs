@@ -1,9 +1,16 @@
-import { Fragmenter, HandlerList } from "@pagedjs/fragmentainers";
-import { PageLayout } from "../layout/PageLayout.js";
+import { Fragmenter, HandlerList, LayoutHandler } from "@pagedjs/fragmentainers";
+import { Handler } from "../handlers/handler.js";
+import { Paginator } from "../pagination/Paginator.js";
 import { PrintStyleSheet } from "../print-stylesheet/PrintStyleSheet.js";
-import Hook from "../utils/hook.js";
 // Register the custom paged elements.
 import "../components.js";
+
+function overridesHook(entry, name) {
+	return typeof entry === "function"
+		&& entry.prototype instanceof LayoutHandler
+		&& typeof entry.prototype[name] === "function"
+		&& entry.prototype[name] !== Handler.prototype[name];
+}
 
 /**
  * Resolve a render target.
@@ -28,7 +35,7 @@ function resolveRenderTo(renderTo) {
  *   document never shows a provisional page or total. Use it when only the
  *   finished document matters, as before printing or making a PDF.
  *
- * Both run the same hooks and produce the same pages. Neither opens the print
+ * Both run the same handlers and produce the same pages. Neither opens the print
  * dialog.
  *
  * Emits events:
@@ -64,8 +71,7 @@ export class PagedPreview extends HTMLElement {
 	#flowOptions;
 	#flowing = null;
 	#render = null;
-	#generation = 0;
-	#layout = null;
+	#paginator = null;
 
 	/**
 	 * Milliseconds of layout and insertion work after the first page at which
@@ -113,16 +119,6 @@ export class PagedPreview extends HTMLElement {
 		) {
 			this.#flowOptions.emulatePrintPixelRatio = options.emulatePrintPixelRatio;
 		}
-
-		this.hooks = {
-			beforePreview: new Hook(this),
-			// Runs with the normalized DocumentFragment after content is set
-			// and before stylesheets are collected or anything is laid out.
-			// Mutate the fragment in place (e.g. set fragmentainers markers);
-			// return values are ignored.
-			beforeFlow: new Hook(this),
-			afterPreview: new Hook(this),
-		};
 
 		this.#document = document.createElement("paged-document");
 	}
@@ -194,7 +190,7 @@ export class PagedPreview extends HTMLElement {
 	 *   omitted, a preview that is not yet connected is appended to
 	 *   `document.body`.
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>} - The
-	 *   settled flow with `total`, `performance` and `size`. Rejects as `flow()` does.
+	 *   settled flow with `pages`, `total`, `performance` and `size`. Rejects as `flow()` does.
 	 */
 	preview(content, stylesheets, renderTo) {
 		return this.#run(content, stylesheets, renderTo, this.#insertProgressively);
@@ -221,10 +217,9 @@ export class PagedPreview extends HTMLElement {
 
 	/**
 	 * Fragment the content and flow into `<paged-page>` elements. Pages are
-	 * inserted as they are by `preview()`, without its `beforePreview` and
-	 * `afterPreview` hooks. A preview that is not connected is first appended to
-	 * `document.body`: page components only render once attached, so a detached
-	 * preview would never settle.
+	 * inserted as they are by `preview()`. A preview that is not connected is
+	 * first appended to `document.body`: page components only render once
+	 * attached, so a detached preview would never settle.
 	 *
 	 * @param {HTMLElement|DocumentFragment|string} [content] - The content to
 	 *   render. The render consumes it: the fragmenter moves its nodes into the
@@ -234,7 +229,8 @@ export class PagedPreview extends HTMLElement {
 	 *   `TypeError` before existing pages are cleared or any hook runs.
 	 * @param {Array<string|Object>} [stylesheets] - List of stylesheet hrefs or inline styles to apply.
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>} - The
-	 *   flow, once every page component has settled. Rejects with the layout's error, such as a
+	 *   settled flow with `pages`, `total`, `performance` and `size`, once every
+	 *   page component has settled. Rejects with the layout's error, such as a
 	 *   `LayoutPassLimitError` from layout passes that do not settle, without
 	 *   emitting `rendered`; the pages already announced by `page` stay until
 	 *   the next render clears them.
@@ -254,7 +250,7 @@ export class PagedPreview extends HTMLElement {
 	 * `pages[i].firstElementChild`.
 	 */
 	get currentFlow() {
-		return this.#layout?.fragmenter ?? null;
+		return this.#paginator?.fragmenter ?? null;
 	}
 
 	#assertContent(content) {
@@ -265,30 +261,21 @@ export class PagedPreview extends HTMLElement {
 	}
 
 	async #run(content, stylesheets, renderTo, insertPages) {
-		if (!this.#content && !this.#flowing && !this.#consumed) {
+		if (this.#flowing) {
+			return this.#flowing;
+		}
+		if (!this.#content && !this.#consumed) {
 			content ??= document.body;
 		}
 		this.#assertContent(content);
 		renderTo = resolveRenderTo(renderTo);
-		const generation = this.#generation;
-		await this.hooks.beforePreview.trigger(content, renderTo);
-		if (generation !== this.#generation) throw new DOMException("Preview destroyed", "AbortError");
 
 		this.content = content;
 		if (renderTo) {
 			renderTo.appendChild(this);
 		}
 
-		const flowing = this.#start(undefined, stylesheets, insertPages);
-		// Read before waiting: a `rendered` listener can destroy this render and
-		// start another.
-		const { signal } = this.#render;
-		const flow = await flowing;
-
-		signal.throwIfAborted();
-		await this.hooks.afterPreview.trigger(flow);
-
-		return flow;
+		return this.#start(undefined, stylesheets, insertPages);
 	}
 
 	#bodyContent(target) {
@@ -327,12 +314,19 @@ export class PagedPreview extends HTMLElement {
 
 		const render = new AbortController();
 		this.#render = render;
-		this.#flowing = this.#flow(source, stylesheets, insertPages, render.signal).finally(() => {
+		// Assign before #flow starts so re-entrant calls from a `rendering`
+		// listener join this render instead of starting another.
+		let resolve, reject;
+		this.#flowing = new Promise((res, rej) => {
+			resolve = res;
+			reject = rej;
+		}).finally(() => {
 			if (this.#render === render) {
 				this.#document.totalPages = null;
 				this.#flowing = null;
 			}
 		});
+		this.#flow(source, stylesheets, insertPages, render.signal).then(resolve, reject);
 
 		return this.#flowing;
 	}
@@ -342,7 +336,7 @@ export class PagedPreview extends HTMLElement {
 	 *
 	 * @param {DocumentFragment} source
 	 * @param {Array<string|Object>} [stylesheets]
-	 * @param {(layout: PageLayout, signal: AbortSignal) => void|Promise<void>} insertPages
+	 * @param {(paginator: Paginator, signal: AbortSignal) => void|Promise<void>} insertPages
 	 *   The private method that composes the pages and announces them.
 	 * @param {AbortSignal} signal
 	 * @returns {Promise<import("@pagedjs/fragmentainers").Fragmenter>}
@@ -352,50 +346,84 @@ export class PagedPreview extends HTMLElement {
 		this.#dispatch("rendering", { preview: this });
 		signal.throwIfAborted();
 
-		this.#destroyLayout();
-		await this.hooks.beforeFlow.trigger(source);
-		signal.throwIfAborted();
+		this.#destroyPaginator();
 
 		const { removeStyles, rules } = this.#options;
-		// One list for the stylesheet and the flow: a handler registered between
-		// the two would run without its rules.
+		// One list for beforePreview, the stylesheet, prepareStyleSheet and the flow:
+		// a handler registered during a render takes part from the next one.
 		const resolved = HandlerList.resolve(Fragmenter.handlers, this.#flowOptions.handlers);
-		const handlers = () => resolved;
-		const styles = await (stylesheets
-			? PrintStyleSheet.fromEntries(stylesheets, { handlers, rules })
-			: PrintStyleSheet.fromDocument({ roots: [document, source], remove: removeStyles, handlers, rules }));
+		const prepared = [...resolved];
+		const owned = [];
+		const runPreFlow = async (name, input) => {
+			for (let i = 0; i < prepared.length; i++) {
+				let entry = prepared[i];
+				if (overridesHook(entry, name)) {
+					entry = new entry();
+					owned.push(entry);
+					prepared[i] = entry;
+				}
+				if (
+					entry instanceof LayoutHandler
+					&& typeof entry[name] === "function"
+					&& entry[name] !== Handler.prototype[name]
+				) {
+					await entry[name](input);
+					signal.throwIfAborted();
+				}
+			}
+		};
+		let paginator;
+		try {
+			await runPreFlow("beforePreview", { content: source });
+
+			const styles = await (stylesheets
+				? PrintStyleSheet.fromEntries(stylesheets, { handlers: () => resolved, rules })
+				: PrintStyleSheet.fromDocument({ roots: [document, source], remove: removeStyles, handlers: () => resolved, rules }));
+			signal.throwIfAborted();
+
+			await runPreFlow("prepareStyleSheet", { styles });
+
+			paginator = new Paginator(source, {
+				...this.#flowOptions,
+				cspNonce: this.#options.cspNonce,
+				handlers: () => prepared,
+				styles,
+				onPageData: (pages) => {
+					this.#dispatch("atpages", { pages });
+					signal.throwIfAborted();
+				},
+				onResolver: (size) => {
+					this.#dispatch("size", { size });
+					signal.throwIfAborted();
+				},
+			});
+			// Fragmenter now owns teardown of pre-constructed handlers.
+			owned.length = 0;
+			this.#paginator = paginator;
+		} catch (error) {
+			for (const instance of owned) instance.destroy?.();
+			throw error;
+		}
+		const { fragmenter: flow, resolver } = paginator;
+		await paginator.preload({ signal });
 		signal.throwIfAborted();
 
-		const layout = new PageLayout(source, {
-			...this.#flowOptions,
-			cspNonce: this.#options.cspNonce,
-			handlers,
-			styles,
-			onPageData: (pages) => {
-				this.#dispatch("atpages", { pages });
-				signal.throwIfAborted();
-			},
-			onResolver: (size) => {
-				this.#dispatch("size", { size });
-				signal.throwIfAborted();
-			},
-		});
-		this.#layout = layout;
-		const { fragmenter: flow, resolver } = layout;
-		await layout.preload({ signal });
-		signal.throwIfAborted();
-
-		await insertPages.call(this, layout, signal);
+		await insertPages.call(this, paginator, signal);
 		await this.#settleComponents(signal);
 
+		flow.pages = this.pages;
 		Object.defineProperty(flow, "total", { get: () => flow.fragments.length });
 		flow.performance = performance.now() - startTime;
 		flow.size = resolver;
 
-		for (const handler of flow.handlers) handler.afterRendered?.({ pages: this.pages, flow });
+		for (const handler of flow.handlers) {
+			await handler.afterPreview?.({ pages: this.pages, flow });
+			signal.throwIfAborted();
+		}
 		this.#dispatch("rendered", {
 			flow,
 		});
+		signal.throwIfAborted();
 		return flow;
 	}
 
@@ -403,11 +431,11 @@ export class PagedPreview extends HTMLElement {
 	 * Insert pages in batches as they are laid out, then revise those the
 	 * settled layout changed.
 	 *
-	 * @param {PageLayout} layout
+	 * @param {Paginator} paginator
 	 * @param {AbortSignal} signal
 	 */
-	async #insertProgressively(layout, signal) {
-		const flow = layout.fragmenter;
+	async #insertProgressively(paginator, signal) {
+		const flow = paginator.fragmenter;
 		const { yieldInterval } = PagedPreview;
 		let inserted = 0;
 		// 0: the first page always ends a batch, so it shows as early as
@@ -431,7 +459,7 @@ export class PagedPreview extends HTMLElement {
 		};
 
 		const add = async (page) => {
-			const fragmentainer = layout.fragmentainerOf(page);
+			const fragmentainer = paginator.fragmentainerOf(page);
 			batch.append(page);
 			records.push({ page, fragmentainer, fragment: null });
 			const pageSegment = segment;
@@ -456,7 +484,7 @@ export class PagedPreview extends HTMLElement {
 			}
 		};
 
-		for (const page of layout) {
+		for (const page of paginator) {
 			signal.throwIfAborted();
 			await add(page);
 		}
@@ -493,9 +521,9 @@ export class PagedPreview extends HTMLElement {
 			// a new page only after the revised ones are announced.
 			if (start >= built) announce();
 			const pages = records.map((record) => record.page);
-			for (const page of layout.flow({ start, pages })) {
+			for (const page of paginator.flow({ start, pages })) {
 				signal.throwIfAborted();
-				const fragmentainer = layout.fragmentainerOf(page);
+				const fragmentainer = paginator.fragmentainerOf(page);
 				const position = fragmentainer.fragmentIndex - indexOffset;
 				if (position >= built) {
 					await add(page);
@@ -514,30 +542,32 @@ export class PagedPreview extends HTMLElement {
 
 	/**
 	 * Settle layout, compose every page and insert them together. When
-	 * composition fails, the layout and its styles are released.
+	 * composition fails, the paginator and its styles are released.
 	 *
-	 * @param {PageLayout} layout
+	 * @param {Paginator} paginator
 	 * @param {AbortSignal} signal
 	 */
-	#insertSettled(layout, signal) {
+	#insertSettled(paginator, signal) {
 		const batch = document.createDocumentFragment();
 		const composed = [];
+		let context;
 		try {
-			for (const page of layout.flow()) {
+			context = paginator.flow();
+			for (const page of context) {
 				batch.append(page);
 				composed.push(page);
 			}
 			signal.throwIfAborted();
 		} catch (error) {
-			this.#destroyLayout();
+			this.#destroyPaginator();
 			throw error;
 		}
-		const { fragments } = layout.fragmenter;
+		const { fragments } = context;
 		// Set before the insertion, so counter(pages) starts at the final total.
-		this.#document.totalPages = fragments.length;
+		this.#document.totalPages = context.pageCount;
 		const records = composed.map((page, position) => ({
 			page,
-			fragmentainer: layout.fragmentainerOf(page),
+			fragmentainer: paginator.fragmentainerOf(page),
 			fragment: fragments[position],
 		}));
 		this.#insert(batch, records, signal);
@@ -608,9 +638,9 @@ export class PagedPreview extends HTMLElement {
 		}
 	}
 
-	#destroyLayout() {
-		this.#layout?.destroy();
-		this.#layout = null;
+	#destroyPaginator() {
+		this.#paginator?.destroy();
+		this.#paginator = null;
 	}
 
 	/**
@@ -618,12 +648,11 @@ export class PagedPreview extends HTMLElement {
 	 * @returns {void}
 	 */
 	destroy() {
-		this.#generation++;
 		this.#render?.abort(new DOMException("Preview destroyed", "AbortError"));
 		// A render started before the canceled one unwinds must not join it.
 		this.#flowing = null;
 		this.#document.totalPages = null;
-		this.#destroyLayout();
+		this.#destroyPaginator();
 		this.remove();
 	}
 }

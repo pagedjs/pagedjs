@@ -84,3 +84,24 @@ test("manual preview resolves the target before taking the body", async ({ page 
 	});
 	await expect(page.locator("#out paged-page p")).toHaveText("Book");
 });
+
+test("PagedConfig.before and after run around automatic rendering", async ({ page }) => {
+	await page.setContent("<p>Text</p>");
+	await page.addScriptTag({
+		content: `
+			window.__order = [];
+			window.PagedConfig = {
+				async before() {
+					await Promise.resolve();
+					window.__order.push("before:" + document.querySelectorAll("paged-page").length);
+				},
+				async after(flow) {
+					await Promise.resolve();
+					window.__order.push("after:" + flow.pages.length + ":" + flow.total);
+				},
+			};
+		`,
+	});
+	await page.addScriptTag({ content: code });
+	await expect.poll(() => page.evaluate(() => window.__order)).toEqual(["before:0", "after:1:1"]);
+});

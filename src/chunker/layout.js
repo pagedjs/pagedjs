@@ -494,22 +494,18 @@ class Layout {
 		});
 	}
 
+	hasBreakInsideAvoid(node) {
+		return isElement(node) &&
+			getComputedStyle(node).getPropertyValue("--pagedjs-break-inside").trim() === "avoid";
+	}
+
 	avoidBreakInside(node, limiter) {
-		let breakNode;
-
-		while (node.parentNode) {
-			if (node === limiter) {
-				break;
+		while (node.parentNode && node !== limiter) {
+			if (this.hasBreakInsideAvoid(node)) {
+				return node;
 			}
-
-			if (isElement(node) && node.dataset.originalBreakInside === "avoid") {
-				breakNode = node;
-				break;
-			}
-
 			node = node.parentNode;
 		}
-		return breakNode;
 	}
 
 	createOverflow(overflow, rendered, source) {
@@ -1122,6 +1118,16 @@ class Layout {
 				childNode = this.firstOverflowingChild(node, bounds);
 				if (childNode) {
 					anyOverflowFound = true;
+					// A fragmented row can overflow through its box alone, with
+					// all its text in the first fragment. Keep it together if it fits.
+					if (
+						isElement(childNode) &&
+						childNode.getClientRects().length > 1 &&
+						this.hasBreakInsideAvoid(childNode) &&
+						this.getUnconstrainedElementHeight(childNode) <= bounds.height
+					) {
+						return [childNode, true];
+					}
 				} else if (childNode === undefined) {
 					// The overflow isn't caused by children. It could be caused by:
 					// * a sibling div / td / element with height that stretches this

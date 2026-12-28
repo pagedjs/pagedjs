@@ -3,10 +3,9 @@ import Following from "./following.js";
 
 function processRule(selector) {
 	let stylesheet = csstree.parse(`${selector} { color: red; }`);
-	let ruleItem = stylesheet.children.head;
 	let following = new Following(null, { styleSheet: {} }, null);
 
-	following.onRule(ruleItem.data, ruleItem, stylesheet.children);
+	following.afterTreeWalk(stylesheet);
 
 	return { stylesheet: csstree.generate(stylesheet), selectors: following.selectors };
 }
@@ -17,7 +16,7 @@ describe("Following", () => {
 		(selector) => {
 			let result = processRule(selector);
 			expect(result.stylesheet).toContain(selector.replace(/\s+/g, ""));
-			expect(result.selectors).toEqual({});
+			expect(result.selectors.size).toBe(0);
 		}
 	);
 
@@ -30,8 +29,8 @@ describe("Following", () => {
 		"handles the adjacent sibling combinator in %s",
 		(selector) => {
 			let result = processRule(selector);
-			expect(result.stylesheet).toBe("");
-			expect(Object.keys(result.selectors)).toHaveLength(1);
+			expect(result.stylesheet).toContain("data-following");
+			expect(result.selectors.size).toBe(1);
 		}
 	);
 
@@ -40,26 +39,18 @@ describe("Following", () => {
 			h1 + p, h2 + p { text-indent: 0; }
 			h1 + p { margin-bottom: 1em; }
 		`);
-		let inserted = [];
-		let following = new Following(null, { styleSheet: {
-			cssRules: inserted,
-			insertRule: (rule) => inserted.push(rule)
-		} }, null);
-		for (let ruleItem = stylesheet.children.head; ruleItem; ) {
-			let next = ruleItem.next;
-			following.onRule(ruleItem.data, ruleItem, stylesheet.children);
-			ruleItem = next;
-		}
+		let following = new Following();
+		following.afterTreeWalk(stylesheet);
 
 		document.body.innerHTML = "<h1></h1><p id='title'></p><h2></h2><p id='section'></p>";
 		following.afterParsed(document);
 
-		let declarationsFor = (id) => {
-			let ids = document.getElementById(id).getAttribute("data-following").split(",");
-			return inserted.filter((rule) => ids.some((uuid) => rule.includes(`'${uuid}'`))).join(" ");
-		};
-		expect(declarationsFor("title")).toContain("margin-bottom");
-		expect(declarationsFor("section")).toContain("text-indent");
-		expect(declarationsFor("section")).not.toContain("margin-bottom");
+		let [both, title] = stylesheet.children.toArray();
+		let titleId = document.getElementById("title").dataset.following;
+		let sectionId = document.getElementById("section").dataset.following;
+		expect(csstree.generate(both.prelude)).toContain(titleId);
+		expect(csstree.generate(both.prelude)).toContain(sectionId);
+		expect(csstree.generate(title.prelude)).toContain(titleId);
+		expect(csstree.generate(title.prelude)).not.toContain(sectionId);
 	});
 });

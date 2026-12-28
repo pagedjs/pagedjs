@@ -13,73 +13,44 @@ class Following extends Handler {
 	constructor(chunker, polisher, caller) {
 		super(chunker, polisher, caller);
 
-		/**
-		 * Reference to the stylesheet where new CSS rules will be inserted.
-		 */
-		this.styleSheet = polisher.styleSheet;
-
-		/**
-		 * Stores selectors with their associated UUIDs and declarations.
-		 * Structure: { selector: [uuid, declarations] }
-		 */
-		this.selectors = {};
+		this.selectors = new Map();
 	}
 
-	onRule(ruleNode, ruleItem, rulelist) {
-		// NthOfType also rewrites and removes rules, e.g. `h1 + p:first-of-type` matches both.
-		// Skip a rule it already removed: a second remove throws "item doesn't belong to list".
-		if (ruleItem.prev === null && rulelist.head !== ruleItem) {
-			return;
-		}
-		let selector = csstree.generate(ruleNode.prelude);
-		if (csstree.find(ruleNode.prelude, (node) => node.type === "Combinator" && node.name === "+")) {
-			let declarations = csstree.generate(ruleNode.block);
-			declarations = declarations.replace(/[{}]/g, "");
-
-			// Each selector gets its own id: declarations appended later for one
-			// selector of a list must not reach elements matched by the others.
-			selector.split(",").forEach((s) => {
-				if (!this.selectors[s]) {
-					this.selectors[s] = ["following-" + UUID(), declarations];
-				} else {
-					this.selectors[s][1] = `${this.selectors[s][1]};${declarations}`;
+	afterTreeWalk(ast) {
+		// Let declaration handlers see the original selector first. Keep each
+		// rule in its original position, including inside conditional rules.
+		csstree.walk(ast, {
+			visit: "Rule",
+			enter: (rule) => {
+				if (rule.prelude.type !== "SelectorList") {
+					return;
 				}
-			});
-
-			rulelist.remove(ruleItem);
-		}
-	}
-	afterParsed(parsed) {
-		this.processSelectors(parsed, this.selectors);
-	}
-
-	/**
-	 * For each stored selector, finds matching elements in the parsed document,
-	 * adds a data-following attribute with the selector's UUID,
-	 * and inserts corresponding CSS rules into the stylesheet.
-	 *
-	 * @param {Document} parsed - The parsed document to query elements from.
-	 * @param {Object} selectors - Map of selectors with UUID and declarations.
-	 */
-	processSelectors(parsed, selectors) {
-		// add the new attributes to matching elements
-		for (let s in selectors) {
-			let elements = parsed.querySelectorAll(s);
-
-			for (var i = 0; i < elements.length; i++) {
-				let dataFollowing = elements[i].getAttribute("data-following");
-
-				if (dataFollowing && dataFollowing != "") {
-					dataFollowing = `${dataFollowing},${selectors[s][0]}`;
-					elements[i].setAttribute("data-following", dataFollowing);
-				} else {
-					elements[i].setAttribute("data-following", selectors[s][0]);
-				}
+				rule.prelude.children.forEach((selector, item) => {
+					if (!csstree.find(selector, (node) => node.type === "Combinator" && node.name === "+")) {
+						return;
+					}
+					let original = csstree.generate(selector);
+					if (!this.selectors.has(original)) {
+						this.selectors.set(original, "following-" + UUID());
+					}
+					let id = this.selectors.get(original);
+					// :where matches the saved result without adding specificity.
+					// :is always matches and carries the original specificity.
+					item.data = csstree.parse(`:where([data-following~="${id}"]):is(*,${original})`, {
+						context: "selector"
+					});
+				});
 			}
+		});
+	}
 
-			let rule = `*[data-following*='${selectors[s][0]}'] { ${selectors[s][1]}; }`;
-			this.styleSheet.insertRule(rule, this.styleSheet.cssRules.length);
-		}
+	afterParsed(parsed) {
+		this.selectors.forEach((id, selector) => {
+			parsed.querySelectorAll(selector).forEach((element) => {
+				let ids = element.dataset.following;
+				element.dataset.following = ids ? `${ids} ${id}` : id;
+			});
+		});
 	}
 }
 

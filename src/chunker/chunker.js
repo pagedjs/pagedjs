@@ -1,3 +1,4 @@
+import { needsBreakBefore, needsPreviousBreakAfter } from "../utils/dom.js";
 import Page from "./page.js";
 import ContentParser from "./parser.js";
 import EventEmitter from "event-emitter";
@@ -545,7 +546,16 @@ class Chunker {
 				!page.footnotesArea.firstElementChild.childElementCount ||
 				!page.footnotesArea.firstElementChild.firstElementChild.getBoundingClientRect()
 					.height;
-			let emptyPage = emptyBody && emptyFootnotes;
+			// A page between forced breaks can intentionally have zero height.
+			// Reuse empty pages created by overflow as before.
+			let start = page?.startToken?.node;
+			let end = breakToken?.node;
+			let consecutiveBreaks = start && end &&
+				!page.startToken.overflow.length && !breakToken.overflow.length &&
+				(needsBreakBefore(start) || needsPreviousBreakAfter(start)) &&
+				(needsBreakBefore(end) || needsPreviousBreakAfter(end)) &&
+				!start.contains(end);
+			let emptyPage = emptyBody && emptyFootnotes && !consecutiveBreaks;
 
 			prevNumPages = this.total;
 

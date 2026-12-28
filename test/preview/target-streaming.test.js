@@ -110,7 +110,7 @@ test.describe("target-counter on a page composed before layout ended", () => {
 		expect(result.events[0].view.links).toEqual(["early=--paged-tc-0 0"]);
 		expect(result.final[0].view.links).toEqual(["early=--paged-tc-0 4"]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-tc-0-0": "4" }, {}, {}, {}]);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x4");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("x4");
 	});
 
 	test("target-counter sets no value property on a container when the settled value is the one composed", async ({ page }) => {
@@ -119,7 +119,7 @@ test.describe("target-counter on a page composed before layout ended", () => {
 		expect(identities(result)).toEqual({ pages: [0, 1, 2, 3], changes: [], kept: [true, true, true, true] });
 		expect(result.final[0].view.links).toEqual(["early=--paged-tc-0 0"]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{}, {}, {}, {}]);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x0");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("x0");
 	});
 
 	test("target-counter replaces the pages from the one a corrected value rewraps", async ({ page }) => {
@@ -130,10 +130,10 @@ test.describe("target-counter on a page composed before layout ended", () => {
 			["early=--paged-tc-0 4"], ["wrap=--paged-tc-0 4"], [], [],
 		]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-tc-0-0": "4" }, {}, {}, {}]);
-		const height = await page.evaluate(() => document.querySelector("page-preview paged-page #wrap").getBoundingClientRect().height);
+		const height = await page.evaluate(() => document.querySelector("paged-preview paged-page #wrap").getBoundingClientRect().height);
 		expect(height).toBe(40);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("xiv");
-		expect(await renderedText(page, "page-preview paged-page #wrap")).toBe("aaaa bbbb cccc dddd eeee fffffiv");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("xiv");
+		expect(await renderedText(page, "paged-preview paged-page #wrap")).toBe("aaaa bbbb cccc dddd eeee fffffiv");
 	});
 });
 
@@ -150,7 +150,7 @@ test.describe("target-text on a page composed before layout ended", () => {
 		expect(result.events[0].view.links).toEqual(["early=\"\""]);
 		expect(result.final[0].view.links).toEqual(["early=\"4.\""]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-text-0-0": "\"4.\"" }, {}, {}, {}]);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x4.");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("x4.");
 	});
 
 	test("target-text sets no value property on a container when the settled text is the one composed", async ({ page }) => {
@@ -159,7 +159,7 @@ test.describe("target-text on a page composed before layout ended", () => {
 		expect(identities(result)).toEqual({ pages: [0, 1, 2, 3], changes: [], kept: [true, true, true, true] });
 		expect(result.final[0].view.links).toEqual(["early=\"\""]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{}, {}, {}, {}]);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("x");
 	});
 
 	test("target-text replaces the pages from the one a corrected text rewraps", async ({ page }) => {
@@ -170,10 +170,10 @@ test.describe("target-text on a page composed before layout ended", () => {
 			["early=\"4.\""], ["wrap=\"4.\""], [], [],
 		]);
 		expect(result.final.map(({ view }) => view.properties)).toEqual([{ "--paged-target-text-0-0": "\"4.\"" }, {}, {}, {}]);
-		const height = await page.evaluate(() => document.querySelector("page-preview paged-page #wrap").getBoundingClientRect().height);
+		const height = await page.evaluate(() => document.querySelector("paged-preview paged-page #wrap").getBoundingClientRect().height);
 		expect(height).toBe(40);
-		expect(await renderedText(page, "page-preview paged-page #early")).toBe("x4.");
-		expect(await renderedText(page, "page-preview paged-page #wrap")).toBe("aaaa bbbb cccc dddd eeee fffff4.");
+		expect(await renderedText(page, "paged-preview paged-page #early")).toBe("x4.");
+		expect(await renderedText(page, "paged-preview paged-page #wrap")).toBe("aaaa bbbb cccc dddd eeee fffff4.");
 	});
 });
 

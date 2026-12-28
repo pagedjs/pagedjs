@@ -657,6 +657,6 @@ export class PagedPreview extends HTMLElement {
 	}
 }
 
-if (!customElements.get("page-preview")) {
-	customElements.define("page-preview", PagedPreview);
+if (!customElements.get("paged-preview")) {
+	customElements.define("paged-preview", PagedPreview);
 }

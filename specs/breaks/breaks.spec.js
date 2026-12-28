@@ -144,7 +144,7 @@ test.describe("breaks", () => {
 				paragraphs,
 				brokenLinks,
 				continued,
-				complete: document.querySelector("page-preview").currentFlow.fragments.at(-1).breakToken === null,
+				complete: document.querySelector("paged-preview").currentFlow.fragments.at(-1).breakToken === null,
 			};
 		});
 

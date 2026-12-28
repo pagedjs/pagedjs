@@ -12,7 +12,7 @@ import "../handlers/index.js";
 const DOCUMENT_RESET = [
 	// Block containers: a page's forced `break-after` inside an inline
 	// ancestor makes print emit a trailing blank page.
-	"page-preview { display: block; }",
+	"paged-preview { display: block; }",
 	// Print, every ancestor: the root `@page` has no margin and each
 	// `<paged-page>` is exactly the sheet size, so spacing on anything above
 	// the pages offsets every page and spills it onto an extra sheet.
@@ -22,7 +22,7 @@ const DOCUMENT_RESET = [
 	// Screen, the container only: the embedding page's layout above it is
 	// left alone. A preview is itself the container of its document, and the
 	// page can lay it out.
-	"@media screen { :has(> page-preview, > paged-document):not(page-preview) { margin: 0 !important; padding: 0 !important; columns: auto !important; } }",
+	"@media screen { :has(> paged-preview, > paged-document):not(paged-preview) { margin: 0 !important; padding: 0 !important; columns: auto !important; } }",
 ].join("\n");
 
 /**

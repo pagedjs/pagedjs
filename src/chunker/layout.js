@@ -1521,12 +1521,14 @@ class Layout {
 				}
 			}
 
+			// A zero-width line break can have a height and still be positioned
+			// in the previous column. Find the next sibling with visible area.
 			let sibling = check,
 					siblingBounds;
 			do {
 				sibling = sibling.nextSibling;
 				siblingBounds = sibling ? getBoundingClientRect(sibling) : undefined;
-			} while (sibling && !siblingBounds?.height);
+			} while (sibling && (!siblingBounds?.height || !siblingBounds.width));
 
 			if (sibling && siblingBounds?.height && !rowspanNeedsBreakAt) {
 				// Is the sibling entirely in overflow? If yes, so must all following

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>inline-overflow</title>
+    <script src="../../../dist/paged.polyfill.js"></script>
+    <style>
+      @page {
+        size: 400px 300px;
+        margin: 40px;
+      }
+      p {
+        margin: 0;
+        font: 16px/40px Arial;
+        widows: 1;
+        orphans: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="lines">One<br>Two<br>Three<br>Four<br>Five<br>Six<br>Seven<br>Eight<br>Nine</p>
+      <p>End</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>adjacent-table</title>
+    <script src="../../../dist/paged.polyfill.js"></script>
+    <style>
+      main.report table {
+        break-inside: auto;
+        color: blue;
+      }
+      @page {
+        size: 500px 480px;
+        margin: 40px;
+      }
+      main h2 {
+        color: blue;
+      }
+      h1 + h2 {
+        color: green;
+      }
+      h2 + table {
+        break-before: avoid;
+        color: red;
+        break-inside: avoid;
+      }
+      table {
+        border-collapse: collapse;
+        table-layout: fixed;
+        width: 100%;
+      }
+      tr {
+        break-inside: avoid;
+      }
+      td {
+        border: 1px solid;
+        height: 75px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="report">
+      <h1>Title</h1>
+      <h2>Overview</h2>
+      <table>
+        <thead><tr><th>Name</th></tr></thead>
+        <tbody>
+          <tr><td>One</td></tr>
+          <tr><td>Two</td></tr>
+          <tr><td>Three</td></tr>
+          <tr><td>Four</td></tr>
+          <tr><td>Five</td></tr>
+          <tr><td>Six</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

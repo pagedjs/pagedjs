@@ -216,6 +216,13 @@ class Chunker {
 			for (var j in this.modifiedRules[i]) {
 				for (var k in this.modifiedRules[i][j]) {
 					let rule = this.modifiedRules[i][j][k];
+					if (i === "breakInside") {
+						// Keep the cascade while suppressing native column breaks.
+						let priority = rule.style.getPropertyPriority("break-inside");
+						rule.style.setProperty("--pagedjs-break-inside", j, priority);
+						rule.style.removeProperty("break-inside");
+						continue;
+					}
 					rule.style[i] = "";
 					let nodes = rendered.querySelectorAll(rule.selectorText);
 					nodes.forEach((node) => {
@@ -237,6 +244,12 @@ class Chunker {
 			for (var j in this.modifiedRules[i]) {
 				for (var k in this.modifiedRules[i][j]) {
 					let rule = this.modifiedRules[i][j][k];
+					if (i === "breakInside") {
+						let priority = rule.style.getPropertyPriority("--pagedjs-break-inside");
+						rule.style.setProperty("break-inside", j, priority);
+						rule.style.removeProperty("--pagedjs-break-inside");
+						continue;
+					}
 					rule.style[i] = j;
 					let nodes = rendered.querySelectorAll(rule.selectorText);
 					nodes.forEach((node) => {

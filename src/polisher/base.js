@@ -2,6 +2,11 @@
  * @module the default css for pagedjs
  */
 export default `
+/* Like break-inside, the saved value must not inherit. */
+:where(.pagedjs_pages *) {
+	--pagedjs-break-inside: auto;
+}
+
 :root {
 	--pagedjs-width: 8.5in;
 	--pagedjs-height: 11in;

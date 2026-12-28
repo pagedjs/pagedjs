@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>consecutive-breaks</title>
+    <script src="../../../dist/paged.polyfill.js"></script>
+    <style>
+      @page {
+        size: 400px 300px;
+        margin: 40px;
+      }
+      .break {
+        height: 0;
+      }
+      .break + * {
+        break-before: page;
+        page-break-before: always;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>First</p>
+      <div class="break"></div>
+      <div class="break"></div>
+      <p>Last</p>
+    </main>
+  </body>
+</html>

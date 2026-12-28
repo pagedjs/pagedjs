@@ -1,6 +1,7 @@
 import { Fragmenter, HandlerList, LayoutHandler } from "@pagedjs/fragmentainers";
 import { Handler } from "../handlers/handler.js";
 import { Paginator } from "../pagination/Paginator.js";
+import { loadStylesheets } from "../print-stylesheet/utils/loadStylesheets.js";
 import { PrintStyleSheet } from "../print-stylesheet/PrintStyleSheet.js";
 // Register the custom paged elements.
 import "../components.js";
@@ -62,9 +63,14 @@ function resolveRenderTo(renderTo) {
  * Page sizes and margins are applied document-wide, so render one publication
  * per page at a time: another renderer whose `@page` rules differ resizes
  * these pages as well. `destroy()` the first one, or use an iframe for each.
+ *
+ * On first connection, preview a copy of the first direct child `<template>`
+ * once parsing finishes. Call preview() or render() to read the template again.
  */
 export class PagedPreview extends HTMLElement {
 	#document;
+	#initialized = false;
+	#documentStyles = [];
 	#content = null;
 	#consumed = false;
 	#options;
@@ -127,6 +133,31 @@ export class PagedPreview extends HTMLElement {
 		if (this.#document.parentElement !== this) {
 			this.appendChild(this.#document);
 		}
+
+		if (this.#initialized) return;
+		this.#initialized = true;
+		// The parser can connect the host before it has parsed its children.
+		if (document.readyState === "loading") {
+			document.addEventListener("DOMContentLoaded", () => this.#previewTemplate(), { once: true });
+		} else if (this.querySelector(":scope > template")) {
+			// Let the importing module or caller finish setup before rendering.
+			queueMicrotask(() => this.#previewTemplate());
+		}
+	}
+
+	#previewTemplate() {
+		if (!this.isConnected || this.#content || this.#consumed) return;
+		const source = this.#templateContent();
+		if (!source) return;
+		this.preview(source).catch((error) => {
+			if (error.name !== "AbortError") reportError(error);
+		});
+	}
+
+	#templateContent() {
+		const template = this.querySelector(":scope > template");
+		if (!template) return null;
+		return template.content.cloneNode(true);
 	}
 
 	get document() {
@@ -180,7 +211,7 @@ export class PagedPreview extends HTMLElement {
 	 * render in progress.
 	 *
 	 * @param {HTMLElement|DocumentFragment|string} [content] - Defaults to
-	 *   `this.content`, then to `document.body` on the first call.
+	 *   `this.content`, then a copy of the child template, then `document.body` on the first call.
 	 * @param {Array<string|Object>} [stylesheets] - List of stylesheet hrefs or
 	 *   inline styles to apply. When omitted, the styles are collected from the
 	 *   document and the content.
@@ -264,11 +295,12 @@ export class PagedPreview extends HTMLElement {
 		if (this.#flowing) {
 			return this.#flowing;
 		}
-		if (!this.#content && !this.#consumed) {
-			content ??= document.body;
+		renderTo = resolveRenderTo(renderTo);
+		if (content == null && !this.#content) {
+			content = this.#templateContent();
+			if (!content && !this.#consumed) content = document.body;
 		}
 		this.#assertContent(content);
-		renderTo = resolveRenderTo(renderTo);
 
 		this.content = content;
 		if (renderTo) {
@@ -296,11 +328,11 @@ export class PagedPreview extends HTMLElement {
 			return this.#flowing;
 		}
 		this.#assertContent(content);
-		if (!this.isConnected) {
-			document.body.appendChild(this);
-		}
 		if (content !== undefined && content !== null) {
 			this.content = content;
+		}
+		if (!this.isConnected) {
+			document.body.appendChild(this);
 		}
 		if (this.pages.length) {
 			this.#clear();
@@ -376,6 +408,16 @@ export class PagedPreview extends HTMLElement {
 		try {
 			await runPreFlow("beforePreview", { content: source });
 
+			if (!stylesheets && removeStyles) {
+				// Document sheets are removed on collection; retain them for later renders.
+				const [shared, local] = await Promise.all([
+					loadStylesheets({ root: document, remove: true }),
+					loadStylesheets({ root: source, remove: true }),
+				]);
+				this.#documentStyles.push(...shared);
+				signal.throwIfAborted();
+				stylesheets = this.#documentStyles.concat(local);
+			}
 			const styles = await (stylesheets
 				? PrintStyleSheet.fromEntries(stylesheets, { handlers: () => resolved, rules })
 				: PrintStyleSheet.fromDocument({ roots: [document, source], remove: removeStyles, handlers: () => resolved, rules }));

@@ -132,3 +132,89 @@ test("a live body keeps the nested destination and collects its siblings in orde
 	});
 	expect(result).toEqual({ connected: true, text: ["A", "B", "C", "D"] });
 });
+
+test("a direct child template renders on upgrade and remains available for another render", async ({ page }) => {
+	await page.goto("/test/harness.html");
+	const result = await page.evaluate(async () => {
+		document.body.innerHTML = `
+			<p>Outside</p>
+			<paged-preview>
+				<style>@page { size: 300px 400px; margin: 0 }</style>
+				<template>
+					<style>h2 { break-before: page }</style>
+					<article>First<h2>Second</h2></article>
+				</template>
+			</paged-preview>`;
+		const preview = document.querySelector("paged-preview");
+		const rendered = new Promise(resolve => preview.addEventListener("rendered", resolve, { once: true }));
+		await import("pagedjs");
+		await rendered;
+		return preview.pages.map(p => [p.textContent.trim(), p.offsetWidth]);
+	});
+	expect(result).toEqual([["First", 300], ["Second", 300]]);
+	await expect(page.locator("body > p")).toHaveText("Outside");
+	const updated = await page.evaluate(async () => {
+		const preview = document.querySelector("paged-preview");
+		preview.querySelector("template").content.querySelector("h2").textContent = "Revised";
+		await preview.render();
+		const first = preview.pages.map(p => [p.textContent.trim(), p.offsetWidth]);
+		preview.destroy();
+		await preview.render();
+		return { first, afterDestroy: preview.pages.map(p => [p.textContent.trim(), p.offsetWidth]) };
+	});
+	expect(updated).toEqual({
+		first: [["First", 300], ["Revised", 300]],
+		afterDestroy: [["First", 300], ["Revised", 300]],
+	});
+});
+
+test("a late template waits for preview() even after reconnection", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const preview = document.createElement("paged-preview");
+		preview.innerHTML = "<div><template>Nested</template></div>";
+		let renders = 0;
+		preview.addEventListener("rendering", () => renders++);
+		document.body.append(preview);
+		preview.insertAdjacentHTML("beforeend", "<template>Book</template>");
+		preview.remove();
+		document.body.append(preview);
+		await new Promise(requestAnimationFrame);
+		const idle = renders === 0;
+		await preview.preview();
+		return { idle, renders, text: preview.pages[0].textContent };
+	});
+	expect(result).toEqual({ idle: true, renders: 1, text: "Book" });
+});
+
+test("a preview connected by the parser waits for the complete template", async ({ page }) => {
+	await page.setContent(`
+		<paged-preview>
+			<template><article>First</article><section>Second</section></template>
+		</paged-preview>
+	`);
+	await expect(page.locator("paged-preview > paged-document > paged-page")).toHaveText("FirstSecond");
+});
+
+test("auto-preview waits a microtask so handlers and listeners attached after connection apply", async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { Fragmenter, Handler, registerHandlers } = window.Paged;
+		const preview = document.createElement("paged-preview");
+		preview.innerHTML = "<template><article>Book</article></template>";
+		let rendering = 0;
+		let hooked = false;
+		class Mark extends Handler {
+			beforePreview() { hooked = true; }
+		}
+		try {
+			document.body.append(preview);
+			preview.addEventListener("rendering", () => rendering++);
+			registerHandlers(Mark);
+			await new Promise((resolve) => preview.addEventListener("rendered", resolve, { once: true }));
+			return { rendering, hooked, text: preview.pages[0].textContent };
+		} finally {
+			Fragmenter.handlers.unregister(Mark);
+			preview.destroy();
+		}
+	});
+	expect(result).toEqual({ rendering: 1, hooked: true, text: "Book" });
+});

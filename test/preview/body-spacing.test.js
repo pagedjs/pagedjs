@@ -2,7 +2,7 @@ import { pagedTest as test, expect } from "../browser-fixture.js";
 
 async function bodyGeometry(page) {
 	return page.evaluate(() => {
-		const previewer = document.querySelector("page-preview");
+		const previewer = document.querySelector("paged-preview");
 		const rendered = previewer.querySelector("[data-body-spacing]");
 		const geometry = (element) => {
 			const body = element.parentElement;
@@ -68,6 +68,6 @@ for (const { name, bodyRule, spacing, width } of [
 		expect(print.rendered).toEqual(screen.rendered);
 		expect(print.documentMargin).toBe("0px");
 		expect(print.documentPadding).toBe("0px");
-		await page.evaluate(() => document.querySelector("page-preview").destroy());
+		await page.evaluate(() => document.querySelector("paged-preview").destroy());
 	});
 }

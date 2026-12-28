@@ -112,7 +112,7 @@ test("print clears the preview's own spacing, and the screen keeps it", async ({
 		await preview.render("<p>Spacing.</p>", []);
 	});
 	const spacing = () => page.evaluate(() => {
-		const style = getComputedStyle(document.querySelector("page-preview"));
+		const style = getComputedStyle(document.querySelector("paged-preview"));
 		return `${style.display} ${style.margin} / ${style.padding}`;
 	});
 

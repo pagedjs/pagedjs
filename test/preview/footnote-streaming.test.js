@@ -291,8 +291,8 @@ test("renumbers a page composed before layout ended in place when its layout is 
 		{ "--paged-footnote-fn-2": "23" },
 		{},
 	]);
-	expect(await renderedText(page, "page-preview paged-page [data-footnote-call='fn-0']")).toBe("11");
-	expect(await renderedText(page, "page-preview paged-page [data-footnote-call='fn-2']")).toBe("23");
+	expect(await renderedText(page, "paged-preview paged-page [data-footnote-call='fn-0']")).toBe("11");
+	expect(await renderedText(page, "paged-preview paged-page [data-footnote-call='fn-2']")).toBe("23");
 });
 
 test("sets no footnote value property on a container when no page operates on the counter", async ({ page }) => {

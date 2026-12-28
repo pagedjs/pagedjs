@@ -8,13 +8,13 @@ test.describe("copy-column-widths", () => {
 		page = await loadPage("tables/copy-column-widths/copy-column-widths.html");
 	});
 	test.afterAll(async () => {
-		await page?.evaluate(() => document.querySelector("page-preview")?.destroy());
+		await page?.evaluate(() => document.querySelector("paged-preview")?.destroy());
 	});
 
 
 	test("should complete both tables without missing or duplicated body rows", async () => {
 		const result = await page.evaluate(() => {
-			const previewer = document.querySelector("page-preview");
+			const previewer = document.querySelector("paged-preview");
 			return {
 				complete: previewer.currentFlow.fragments.at(-1)?.breakToken === null,
 				rows: ["first-table", "second-table"].map((id) =>

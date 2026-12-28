@@ -35,6 +35,20 @@ const flow = await preview.preview(content, ["path/to/css/file.css"], document.b
 console.log("Rendered", flow.fragments.length, "pages.");
 ```
 
+Use the module for embedded previews. The polyfill paginates the entire document by default.
+
+```html
+<script type="module">
+  import "pagedjs";
+</script>
+
+<paged-preview>
+  <template>
+    <article>…</article>
+  </template>
+</paged-preview>
+```
+
 Options and events are documented in [`src/preview/PagedPreview.js`](src/preview/PagedPreview.js).
 
 ## Polyfill

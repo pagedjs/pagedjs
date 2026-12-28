@@ -165,12 +165,12 @@ test.describe("page component plumbing", () => {
 		expect(await marginText()).toEqual(["[1 of 2]", "[2 of 2]"]);
 
 		await page.evaluate(async () => {
-			const previewer = document.querySelector("page-preview");
+			const previewer = document.querySelector("paged-preview");
 			previewer.document.addPage();
 			await previewer.document.updateComplete;
 		});
 		expect(await marginText()).toEqual(["[1 of 3]", "[2 of 3]", "[3 of 3]"]);
-		await page.evaluate(() => document.querySelector("page-preview").destroy());
+		await page.evaluate(() => document.querySelector("paged-preview").destroy());
 	});
 
 	test("page accessors expose slotted content and its footnote area", async ({

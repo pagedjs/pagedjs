@@ -134,6 +134,12 @@ class Layout {
 		}
 
 		let hasRenderedContent = !!wrapper.childNodes.length;
+		// On a fresh page, descendants must not repeat the transition
+		// that started it. Body or footnote overflow still belongs to
+		// the preceding flow, so keep that boundary visible.
+		let footnotes = this.element.closest(".pagedjs_area")
+			?.querySelector(".pagedjs_footnote_inner_content > *");
+		let breakLimit = hasRenderedContent || footnotes ? undefined : start;
 
 		if (prevBreakToken) {
 			forcedBreakQueue = prevBreakToken.getForcedBreakQueue();
@@ -152,14 +158,14 @@ class Layout {
 				// out the rest of any parent content - this lets a table or divs
 				// side by side still add content to this page before we start a new
 				// one.
-				if (this.shouldBreak(node) && hasRenderedContent) {
+				if (hasRenderedContent && this.shouldBreak(node, breakLimit)) {
 					forcedBreakQueue.push(node);
 				}
 
 				if (!forcedBreakQueue.length && node.dataset && node.dataset.page) {
 					let named = node.dataset.page;
 					let page = this.element.closest(".pagedjs_page");
-					page.classList.add("pagejs_named_page");
+					page.classList.add("pagedjs_named_page");
 					page.classList.add("pagedjs_" + named + "_page");
 					if (!node.dataset.splitFrom) {
 						page.classList.add("pagedjs_" + named + "_first_page");

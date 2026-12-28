@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>nested-named-pages</title>
+    <script src="../../../dist/paged.polyfill.js"></script>
+    <style>
+      @page {
+        size: 400px 400px;
+        margin: 50px;
+      }
+      @page alpha {
+        margin: 20px;
+      }
+      @page beta {
+        margin: 30px;
+      }
+      section > section {
+        padding-bottom: 12px;
+      }
+      .first {
+        page: alpha;
+      }
+      .second {
+        page: beta;
+        break-before: page;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="first">
+        <section>
+          <div><h1>One</h1></div>
+        </section>
+        <p>A</p>
+      </section>
+      <section class="second">
+        <section>
+          <div><h1>Two</h1></div>
+        </section>
+        <p>B</p>
+      </section>
+    </main>
+  </body>
+</html>

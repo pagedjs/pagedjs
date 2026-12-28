@@ -641,6 +641,7 @@ class Layout {
 		// can itself also be removed. It will be added on the next page.
 		if (
 			parentElement.dataset.overflowTagged &&
+			!parentElement.childElementCount &&
 			parentElement.textContent.trim() == ""
 		) {
 			parentElement.parentNode.removeChild(parentElement);
@@ -1150,13 +1151,18 @@ class Layout {
 								intrinsicRight = childBounds.right;
 								intrinsicBottom = childBounds.bottom;
 							}
-						} else {
-							// Do we count this node even though it has no children?
-							// Seems to only be needed for BR.
-							if (node instanceof HTMLBRElement || node instanceof HTMLImageElement) {
-								intrinsicRight = childBounds.right;
-								intrinsicBottom = childBounds.bottom;
-							}
+						} else if (
+							node instanceof HTMLBRElement ||
+							node instanceof HTMLImageElement ||
+							childBounds.left >= bounds.right ||
+							childBounds.top >= bounds.bottom ||
+							(node.getClientRects().length > 1 &&
+								this.getUnconstrainedElementHeight(node) <= bounds.height)
+						) {
+							// Move a fragmented empty box only if it can fit on a
+							// fresh page. Otherwise it would overflow again there.
+							intrinsicRight = childBounds.right;
+							intrinsicBottom = childBounds.bottom;
 						}
 					} else {
 						intrinsicRight = childBounds.right;

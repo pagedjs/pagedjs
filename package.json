@@ -27,11 +27,14 @@
     "eslint": "^10.0.0",
     "express": "^5.2.0",
     "globals": "^17.0.0",
+    "jsdoc": "^4.0.5",
     "pdfjs-dist": "^6.5.438",
     "serve": "^14.2.6",
+    "typescript": "^7.1.2",
     "vite": "^6.4.0"
   },
   "scripts": {
+    "docs": "documentation build src/** -f html -o docs",
     "build": "vite build && vite build --mode polyfill",
     "benchmark": "node benchmark/run.js",
     "start": "vite",

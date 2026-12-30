@@ -24,7 +24,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -71,7 +71,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 300,
 					fragmentainerBlockSize: 300,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -161,7 +161,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -213,7 +213,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -258,7 +258,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -308,7 +308,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -340,7 +340,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 400,
 					fragmentainerBlockSize: 400,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -381,7 +381,7 @@ test.describe("Footnotes in paged media (browser)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 200,
 					fragmentainerBlockSize: 200,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});

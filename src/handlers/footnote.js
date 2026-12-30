@@ -1,6 +1,7 @@
+import { pageElements } from "./occurrences.js";
 import { Handler } from "./handler.js";
-import { FragmentFlow, findBreakBefore, findChildBreakToken, readCounterStyles } from "@pagedjs/fragmentainers/fragmentation.js";
-import { DOMLayoutNode } from "@pagedjs/fragmentainers/layout.js";
+import { ParallelFlow, findBreakBefore, readCounterStyles } from "@pagedjs/fragmentainers/fragmentation.js";
+import { ElementLayoutNode } from "@pagedjs/fragmentainers/layout.js";
 import {
 	generatedText,
 	parseNumeric,
@@ -221,7 +222,7 @@ function usedFootnoteDisplay(display) {
  * A `<footnote-call>` element takes each note's place in the flow. It
  * carries nothing of the note, so no rule written for the note matches it;
  * `::footnote-call` rules style its `::after`. Bodies measure inside a
- * page-state proxy and enter the parallel FragmentFlow on the page
+ * page-state proxy and enter the parallel flow on the page
  * containing their call.
  *
  * Selectors are matched against a note where the author wrote it. Each match
@@ -238,6 +239,8 @@ function usedFootnoteDisplay(display) {
  * `footnote-display: inline` uses inline layout; `block` and `compact` use block.
  */
 export class Footnote extends Handler {
+	static transferId = "footnote";
+
 	static rules = footnoteRules;
 
 	#footnoteMap = new Map();
@@ -305,7 +308,7 @@ export class Footnote extends Handler {
 	 */
 	constructor(context) {
 		super(context);
-		this.#flow = new FragmentFlow(context, {
+		this.#flow = new ParallelFlow(context, {
 			prepareFragmentainer: (input) => this.#prepareFragmentainer(input),
 			releaseMeasurement: () => this.#releaseMeasurement(),
 			getMaxBlockSize: (input) => this.#getMaxBlockSize(input),
@@ -314,7 +317,7 @@ export class Footnote extends Handler {
 			getAnchor: (input) => this.#getAnchor(input),
 			getBreak: (input) => this.#getBreak(input),
 			getReservation: (input) => this.#getReservation(input),
-			compose: (input) => this.#compose(input),
+			compose: (input) => this.compose(input),
 		});
 	}
 
@@ -728,7 +731,7 @@ export class Footnote extends Handler {
 	/**
 	 * The parallel flow the notes are laid out in.
 	 *
-	 * @returns {FragmentFlow|null} Null for a source without notes.
+	 * @returns {ParallelFlow|null} Null for a source without notes.
 	 */
 	getFlow() {
 		if (this.#footnoteMap.size === 0) return null;
@@ -900,15 +903,40 @@ export class Footnote extends Handler {
 		return { children, pushForward };
 	}
 
-	/**
-	 * Build a fragment of notes into the footnote area at the block end of
-	 * its fragmentainer.
-	 *
-	 * @param {{ element: Element, fragment: import("@pagedjs/fragmentainers/fragmentation.js").Fragment, breakToken: import("@pagedjs/fragmentainers/fragmentation.js").BreakToken|null }} input -
-	 *   The fragment container, the notes' fragment and the flow's incoming token.
-	 * @returns {void}
-	 */
-	#compose({ element: wrapper, fragment: flowFragment, breakToken: flowInputBreakToken }) {
+	/** Detached note bodies in source order, for fragment tree indexing. */
+	get sources() {
+		return this.#entries.map((entry) => entry.bodyElement);
+	}
+
+	resolveFragmentainerData(input) {
+		const { fragment } = input;
+		if (!this.#entries.length || fragment.isBlank) return null;
+		const accepted = fragment.flowFragments?.find(({ flow }) => flow === this.#flow);
+		const box = accepted && this.#fragmentBoxes.get(accepted.fragment);
+		const notes = {};
+		const placed = [];
+		for (const { element, number } of pageElements(input)) {
+			const id = element.getAttribute(CALL) ?? element.getAttribute(BODY);
+			const entry = this.#footnoteMap.get(id);
+			if (!entry) continue;
+			if (!notes[id]) {
+				notes[id] = {
+					index: placed.length,
+					call: this.#numberText(entry.callContent, entry),
+					marker: this.#numberText(entry.markerContent, entry),
+					number: 1,
+				};
+				placed.push(entry.bodyElement);
+			}
+			if (element === entry.bodyElement) notes[id].number = number;
+		}
+		if (!accepted && !placed.length) return null;
+		const padding = box?.boxSizing === "border-box" ? box.paddingBorder : 0;
+		return { data: { notes, padding, continuationOnly: box?.continuationOnly ?? false }, placed };
+	}
+
+	/** Build the accepted note slices with this page's area dimensions. */
+	compose({ element: wrapper, fragment: flowFragment, cloneMap, data, placed }) {
 		if (!flowFragment || flowFragment.blockSize === 0) return;
 
 		const area = document.createElement("div");
@@ -921,21 +949,21 @@ export class Footnote extends Handler {
 		area.style.setProperty("bottom", "0");
 		area.style.setProperty("left", "0");
 		area.style.setProperty("right", "0");
-		const box = this.#fragmentBoxes.get(flowFragment) ?? this.#areaBox;
-		const height = flowFragment.blockSize + (box.boxSizing === "border-box" ? box.paddingBorder : 0);
+		const height = flowFragment.blockSize + data.padding;
 		area.style.setProperty("height", `${height}px`);
-		if (box.continuationOnly) area.style.setProperty("max-height", "none", "important");
+		if (data.continuationOnly) area.style.setProperty("max-height", "none", "important");
 		area.style.setProperty("overflow", "visible clip");
 
-		const docFragment = flowFragment.build(flowInputBreakToken);
+		const docFragment = flowFragment.build(cloneMap);
 		const slices = decorateForFootnoteArea(docFragment);
 		for (const slice of slices) {
-			const entry = this.#footnoteMap.get(slice.getAttribute(MARKER) ?? slice.getAttribute(CONTINUATION));
-			if (!entry) continue;
-			this.#joinSlice(slice, entry, flowInputBreakToken);
+			const note = data.notes[slice.getAttribute(MARKER) ?? slice.getAttribute(CONTINUATION)];
+			if (!note) continue;
+			const source = placed[note.index];
+			this.#joinSlice(slice, source, note.number, cloneMap);
 			if (!slice.hasAttribute(MARKER)) continue;
-			slice.id = this.#noteId(entry);
-			this.#showMarker(slice, entry);
+			slice.id = cloneMap.names.get(source);
+			if (note.marker !== null) slice.setAttribute(MARKER_TEXT, note.marker);
 		}
 		const items = slices.filter((slice) => slice.getAttribute("role") !== "generic");
 		if (items.length > 0 && items.every((slice) => isItem(slice))) {
@@ -1028,7 +1056,7 @@ export class Footnote extends Handler {
 	 */
 	afterMeasure() {
 		for (const entry of this.#settling) {
-			entry.bodyNode = new DOMLayoutNode(entry.bodyElement);
+			entry.bodyNode = new ElementLayoutNode(entry.bodyElement);
 			entry.bodyNode.context = this.context;
 			this.#entryOf.set(entry.bodyNode, entry);
 			if (entry.policy === "line" || entry.policy === "block") {
@@ -1044,7 +1072,7 @@ export class Footnote extends Handler {
 	 * stamped in source order are final.
 	 *
 	 * @param {{ fragments: readonly import("@pagedjs/fragmentainers/fragmentation.js").Fragment[] }} input
-	 * @returns {{ invalidate: Element[] }|null} The calls whose value changed.
+	 * @returns {{ invalidate: Element[], recompose: false }|null} The calls whose value changed.
 	 */
 	afterLayoutPass({ fragments }) {
 		if (!this.#counterEvaluator) return null;
@@ -1068,7 +1096,7 @@ export class Footnote extends Handler {
 		const invalidate = this.#stampCounterValues(
 			this.#counterEvaluator.evaluatePages(pages),
 		);
-		return invalidate.length > 0 ? { invalidate } : null;
+		return invalidate.length > 0 ? { invalidate, recompose: false } : null;
 	}
 
 	/**
@@ -1076,11 +1104,13 @@ export class Footnote extends Handler {
 	 * the value each call and note shows, which is the one stamped when it was
 	 * cloned.
 	 *
-	 * @param {{ element: Element }} input - The fragment container.
+	 * @param {object} input - The container, resolved note data, local bodies and clone map.
 	 * @returns {void}
 	 */
-	afterRender({ element }) {
-		this.#numberCalls(element);
+	afterRender({ element, data, placed, cloneMap }) {
+		if (!data) return;
+		this.#numberCalls(element, data.notes, placed, cloneMap);
+		if (!this.#values.size) return;
 		const shown = new Map();
 		for (const node of element.querySelectorAll(`${CALL_TAG}[${CALL}], [${MARKER}], [${CONTINUATION}]`)) {
 			const id = node.getAttribute(CALL) ?? node.getAttribute(MARKER) ?? node.getAttribute(CONTINUATION);
@@ -1118,30 +1148,23 @@ export class Footnote extends Handler {
 		}
 	}
 
-	#noteId(entry, number = 1) {
-		return this.context.cloneMap.names.get(entry.bodyElement, number);
-	}
-
-	// The engine joins the slices of elements that have a role of their own,
-	// which a `span` or `div` has not.
-	#joinSlice(slice, entry, breakToken) {
+	// Generic elements need an explicit link between their footnote slices.
+	#joinSlice(slice, source, number, cloneMap) {
 		if (slice.hasAttribute("role") || slice.hasAttribute("aria-owns") || !isItem(slice)) return;
-		const token = findChildBreakToken(breakToken, entry.bodyNode);
-		const number = slice.hasAttribute(CONTINUATION) ? token.sequenceNumber + 2 : 1;
 		if (number > 1) {
-			slice.id = this.#noteId(entry, number);
+			slice.id = cloneMap.names.get(source, number);
 			slice.setAttribute("role", "generic");
 		}
-		if (slice.hasAttribute("data-split-to")) slice.setAttribute("aria-owns", this.#noteId(entry, number + 1));
+		if (slice.hasAttribute("data-split-to")) slice.setAttribute("aria-owns", cloneMap.names.get(source, number + 1));
 	}
 
-	// The number is written again because layout read it before its last pass,
-	// which can have changed the value without another layout.
-	#numberCalls(container) {
+	#numberCalls(container, notes, placed, cloneMap = this.context.cloneMap) {
 		for (const number of container.querySelectorAll(`[${CALL}] > frag-pseudo`)) {
-			const entry = this.#footnoteMap.get(number.parentElement.getAttribute(CALL));
-			if (!entry) continue;
-			const text = this.#numberText(entry.callContent, entry);
+			const id = number.parentElement.getAttribute(CALL);
+			const note = notes?.[id];
+			const entry = this.#footnoteMap.get(id);
+			if (!note && !entry) continue;
+			const text = note ? note.call : this.#numberText(entry.callContent, entry);
 			if (text !== null && text !== number.textContent) {
 				number.textContent = text;
 				number.setAttribute("data-frag-text", "");
@@ -1149,7 +1172,7 @@ export class Footnote extends Handler {
 			if (number.textContent === "" || number.firstElementChild || number.closest("a[href]")) continue;
 			const link = document.createElement("a");
 			link.setAttribute(LINK, "");
-			link.href = `#${encodeURIComponent(this.#noteId(entry))}`;
+			link.href = `#${encodeURIComponent(cloneMap.names.get(note ? placed[note.index] : entry.bodyElement))}`;
 			link.append(...number.childNodes);
 			number.append(link);
 		}

@@ -46,18 +46,17 @@ test.describe("PagedPreview flow lifecycle", () => {
 		page,
 	}) => {
 		const result = await page.evaluate(async (css) => {
-			const { PagedPreview, Fragmenter } = window.Paged;
-			const FixedPosition = Fragmenter.handlers.find((h) => h.name === "FixedPosition");
+			const { PagedPreview, PageCounter } = window.Paged;
 			const previewer = new PagedPreview();
 			await previewer.preview("<p>one</p>", [{ css }], document.body);
 			const first = previewer.currentFlow;
-			const firstHadHandlers = first.handlers.get(FixedPosition) !== null;
+			const firstHadHandlers = first.handlers.get(PageCounter) !== null;
 			await previewer.flow("<p>two</p>", [{ css }]);
 			const second = previewer.currentFlow;
-			const firstDestroyed = first.handlers.get(FixedPosition) === null;
-			const secondAlive = second.handlers.get(FixedPosition) !== null;
+			const firstDestroyed = first.handlers.get(PageCounter) === null;
+			const secondAlive = second.handlers.get(PageCounter) !== null;
 			previewer.destroy();
-			const secondDestroyed = second.handlers.get(FixedPosition) === null;
+			const secondDestroyed = second.handlers.get(PageCounter) === null;
 			return {
 				distinct: first !== second,
 				firstHadHandlers,
@@ -113,16 +112,15 @@ test.describe("PagedPreview flow lifecycle", () => {
 		page,
 	}) => {
 		const result = await page.evaluate(async (css) => {
-			const { PagedPreview, Fragmenter } = window.Paged;
-			const FixedPosition = Fragmenter.handlers.find((h) => h.name === "FixedPosition");
+			const { PagedPreview, PageCounter } = window.Paged;
 			const a = new PagedPreview();
 			const b = new PagedPreview();
 			await Promise.all([
 				a.preview("<p>alpha</p><p>alpha</p>", [{ css }], document.body),
 				b.preview("<p>beta</p>", [{ css }], document.body),
 			]);
-			const ha = a.currentFlow.handlers.get(FixedPosition);
-			const hb = b.currentFlow.handlers.get(FixedPosition);
+			const ha = a.currentFlow.handlers.get(PageCounter);
+			const hb = b.currentFlow.handlers.get(PageCounter);
 			const res = {
 				aPages: a.pages.length,
 				bPages: b.pages.length,

@@ -4,7 +4,7 @@ import { composedScope } from "./footnoteSelectors.js";
 import {
 	exitValue,
 	isIdentifier,
-	opensFragment,
+	pageElements,
 	parseOccurrenceCall,
 	selectPerKeyword,
 	unescapeIdentifier,
@@ -47,6 +47,8 @@ const runningElementRules = [
  * element; `afterPage` slots a clone of it into the page.
  */
 export class RunningElements extends Handler {
+	static transferId = "running-elements";
+
 	static rules = runningElementRules;
 
 	#selectors = [];
@@ -96,33 +98,41 @@ export class RunningElements extends Handler {
 		}
 	}
 
-	afterRender({ element, fragment }) {
-		if (!element || !this.#cascade) return;
+	/** Detached running elements in source preparation order. */
+	get sources() {
+		return [...this.#sources.values()].map(({ element }) => element);
+	}
 
-		const index = element.fragmentIndex ?? 0;
+	resolveFragmentainerData(input) {
+		if (!this.#cascade || !this.#names.size) return null;
+		const { index, constraints } = input.fragmentainer;
 		const entry = this.#entries[index] ?? new Map();
 		const exit = new Map(entry);
-		const found = this.#collect(element);
-		const running = {};
+		const found = this.#collect(input);
+		const running = new Map();
 
 		for (const name of this.#names) {
 			const { values = [], opens = false } = found.get(name) ?? {};
 			const carried = entry.get(name) ?? null;
-			running[name] = selectPerKeyword(values, carried, opens, null);
+			running.set(name, selectPerKeyword(values, carried, opens, null));
 			exit.set(name, exitValue(values, carried));
 		}
 
 		this.#entries[index + 1] = exit;
 
 		const placements = new Map();
-		const { matchedRules, pageIndex = index, namedPage = null, isBlank = false } = fragment?.constraints ?? {};
+		const { matchedRules, matchedRuleIndices, pageIndex = index, namedPage = null, isBlank = false } = constraints;
 		const rules = matchedRules ?? this.#resolver.matchRules(pageIndex, namedPage, isBlank);
-		const requests = this.#cascade.resolve(rules).running;
+		const requests = this.#cascade.resolve(rules, matchedRuleIndices).running;
 		for (const [box, { name, keyword }] of requests) {
-			const source = running[name]?.[keyword];
+			const source = running.get(name)?.[keyword];
 			if (source) placements.set(box, source);
 		}
-		this.#placements.set(element, placements);
+		return { data: [...placements.keys()], placed: [...placements.values()] };
+	}
+
+	afterRender({ element, data, placed }) {
+		if (data?.length) this.#placements.set(element, data.map((box, i) => [box, placed[i]]));
 	}
 
 	/**
@@ -144,23 +154,16 @@ export class RunningElements extends Handler {
 		}
 	}
 
-	/**
-	 * The running elements this fragmentainer holds, per name, in document
-	 * order.
-	 *
-	 * @param {Element} container - the composed `<fragment-container>`
-	 * @returns {Map<string, { values: Element[], opens: boolean }>}
-	 */
-	#collect(container) {
+	#collect(input) {
 		const found = new Map();
 
-		for (const placeholder of container.querySelectorAll(`[${MARK}]`)) {
-			const record = this.#sources.get(placeholder.getAttribute(MARK));
+		for (const { element, opens } of pageElements(input)) {
+			const record = this.#sources.get(element.getAttribute(MARK));
 			if (!record) continue;
 
 			let entry = found.get(record.name);
 			if (!entry) {
-				entry = { values: [], opens: opensFragment(container, placeholder) };
+				entry = { values: [], opens };
 				found.set(record.name, entry);
 			}
 			entry.values.push(record.element);

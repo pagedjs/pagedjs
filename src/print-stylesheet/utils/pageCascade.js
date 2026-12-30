@@ -73,10 +73,11 @@ export class PageCascade {
 	 * Resolve marks and margin box content. Pages with the same rules share the result.
 	 *
 	 * @param {object[]} matchedRules - Rules matched by the page resolver.
+	 * @param {number[]} [matchedRuleIndices] - Rule identities across structured cloning.
 	 * @returns {{ marks: string|null, content: Map<string, string>, marginBoxes: string[], running: Map<string, { name: string, keyword: string }> }}
 	 */
-	resolve(matchedRules = []) {
-		const indices = matchedRules.map((rule) => this.#indices.get(rule))
+	resolve(matchedRules = [], matchedRuleIndices) {
+		const indices = (matchedRuleIndices ?? matchedRules.map((rule) => this.#indices.get(rule)))
 			.filter((index) => this.#pageData[index]).sort((a, b) => a - b);
 		const key = indices.join(",");
 		let result = this.#cache.get(key);
@@ -115,8 +116,8 @@ export class PageCascade {
 	 * @param {() => void} fill - Add children after page states are set and before margin slots are collected.
 	 * @returns {void}
 	 */
-	compose(page, { matchedRules, namedPage, isBlank, isLeft, isRight, isFirst }, fill) {
-		const { marks, marginBoxes } = this.resolve(matchedRules);
+	compose(page, { matchedRules, matchedRuleIndices, namedPage, isBlank, isLeft, isRight, isFirst }, fill) {
+		const { marks, marginBoxes } = this.resolve(matchedRules, matchedRuleIndices);
 		page.setPageStates({ name: namedPage, blank: isBlank, verso: isLeft, recto: isRight, first: isFirst, marks });
 		fill();
 		this.#styledBoxes ??= partStyledMarginBoxes(this.#styles);

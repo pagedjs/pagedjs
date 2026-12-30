@@ -96,7 +96,7 @@ test.describe("Footnote flow — split across pages (auto policy)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 300,
 					fragmentainerBlockSize: 300,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});
@@ -159,7 +159,7 @@ test.describe("Footnote flow — policy fallback (line / block)", () => {
 					availableInlineSize: 400,
 					availableBlockSize: 300,
 					fragmentainerBlockSize: 300,
-					fragmentationType: FRAGMENTATION_PAGE,
+					blockFragmentationType: FRAGMENTATION_PAGE,
 				}),
 				styles: [sheet],
 			});

@@ -143,3 +143,41 @@ export function opensFragment(root, element) {
 	}
 	return node === element;
 }
+
+/**
+ * Visit source elements in composition order, including the descendants
+ * of whole boxes that have no individual composition fragments.
+ *
+ * @param {object} input
+ * @param {import("@pagedjs/fragmentainers/fragmentation.js").Fragment} input.fragment - Current layout fragment.
+ * @param {import("@pagedjs/fragmentainers/fragmentation.js").Fragment|null} input.previous - Previous layout fragment.
+ * @returns {Generator<{ element: Element, opens: boolean, continuation: boolean, number: number }>}
+ */
+export function* pageElements({ fragment, previous }) {
+	if (fragment.isBlank) return;
+	let opens = true;
+	function* visit(box, source = box?.source) {
+		if (source?.nodeType === Node.TEXT_NODE || box?.text != null) {
+			if (!opens) return;
+			const text = box?.text ?? (box?.start != null ? source.data.slice(box.start, box.end) : source.data);
+			if (text.trim()) opens = false;
+			return;
+		}
+		if (source?.nodeType === Node.ELEMENT_NODE) {
+			const continuation = box?.attributes?.["data-split-from"] !== undefined;
+			yield { element: source, opens, continuation, number: box?.split?.number ?? 1 };
+		}
+		if (REPLACED.has(source?.localName ?? box?.tag)) opens = false;
+		if (box && !box.deep) {
+			for (const child of box.childFragments) yield* visit(child);
+		} else {
+			for (const child of source.childNodes) yield* visit(null, child);
+		}
+	}
+	// The fragmentainer has no content until all handlers finish resolving their data.
+	yield* visit(fragment.forComposition(previous?.breakToken ?? null));
+	for (const { source } of fragment.fixedBoxes ?? []) yield* visit(null, source);
+	for (const { fragment: child, breakToken } of fragment.flowFragments ?? []) {
+		yield* visit(child.forComposition(breakToken));
+	}
+}

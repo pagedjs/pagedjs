@@ -9,15 +9,17 @@ import { Handler } from "./handler.js";
  * PagedDocument publishes the separate --paged-page-count total after layout.
  */
 export class PageCounter extends Handler {
+	static transferId = "page-counter";
+
 	/**
 	 * Publish the resolved page value for PagedPage's counter scope.
 	 *
-	 * @param {{ element: Element, fragment: import("@pagedjs/fragmentainers/fragmentation.js").Fragment }} input
-	 *   The composed `<fragment-container>` and its fragment.
+	 * @param {{ element: Element, fragmentainer: import("@pagedjs/fragmentainers/fragmentation.js").Fragmentainer }} input
+	 *   The composed `<fragment-container>` and its resolved fragmentainer.
 	 * @returns {void}
 	 */
-	afterRender({ element, fragment }) {
-		const page = fragment?.page;
+	afterRender({ element, fragmentainer }) {
+		const page = fragmentainer.page;
 		if (page == null || !element?.style) return;
 		element.style.setProperty("--paged-page", String(page));
 	}

@@ -1,5 +1,6 @@
 import { splitTopLevel, unquote } from "../utils/css.js";
 import { removeStyleAttribute } from "../utils/dom.js";
+import { pageElements } from "./occurrences.js";
 import { composedScope } from "./footnoteSelectors.js";
 
 /**
@@ -189,6 +190,31 @@ export class Stamps {
 		own.get(property).written = value;
 		element.style.setProperty(property, value);
 		return true;
+	}
+
+	/** Capture the final declarations while the prepared source still has them. */
+	resolve(input) {
+		if (!this.#originals.size) return null;
+		const stamps = new Map();
+		for (const { element } of pageElements(input)) {
+			const own = this.#originals.get(element);
+			if (!own) continue;
+			stamps.set(element, [...own.keys()].map((name) => [name, element.style.getPropertyValue(name)]));
+		}
+		return stamps.size ? { placed: [...stamps.keys()], data: [...stamps.values()] } : null;
+	}
+
+	/** The live source already carries its stamps. A restored source has lost them. */
+	apply({ element, cloneMap, data, placed }) {
+		if (!data || this.#originals.size) return;
+		const stamps = new Map(placed.map((source, i) => [source, data[i]]));
+		for (const clone of element.querySelectorAll("*")) {
+			const values = stamps.get(cloneMap.get(clone));
+			if (!values) continue;
+			for (const [name, value] of values) {
+				if (!clone.style.getPropertyPriority(name)) clone.style.setProperty(name, value);
+			}
+		}
 	}
 
 	/**

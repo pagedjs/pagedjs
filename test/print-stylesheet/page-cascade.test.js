@@ -84,7 +84,7 @@ test("compose() gives a page its states and marks, then the margin boxes of its 
 		`);
 		const resolver = new PageResolver(sheet.toJSON());
 		const cascade = new PageCascade(sheet, resolver);
-		const constraints = resolver.resolve(1, null, null);
+		const constraints = window.structuredClone(resolver.resolve(1, null, null));
 		const element = document.createElement("paged-page");
 		let filled;
 		cascade.compose(element, constraints, () => {
@@ -94,7 +94,7 @@ test("compose() gives a page its states and marks, then the margin boxes of its 
 		return {
 			filled,
 			marginBoxes: element.marginBoxNames.split(" "),
-			running: [...cascade.resolve(constraints.matchedRules).running],
+			running: [...cascade.resolve(constraints.matchedRules, constraints.matchedRuleIndices).running],
 		};
 	});
 	expect(result).toEqual({

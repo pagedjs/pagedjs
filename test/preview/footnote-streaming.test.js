@@ -568,7 +568,7 @@ async function directFlow({ kind, page }) {
 			availableInlineSize: 300,
 			availableBlockSize: 200,
 			fragmentainerBlockSize: 200,
-			fragmentationType: FRAGMENTATION_PAGE,
+			blockFragmentationType: FRAGMENTATION_PAGE,
 		}) }),
 		fixed: () => ({ width: 300, height: 200 }),
 		region: () => {

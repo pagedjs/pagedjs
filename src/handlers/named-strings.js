@@ -6,7 +6,7 @@ import {
 	KEYWORDS,
 	exitValue,
 	isIdentifier,
-	opensFragment,
+	pageElements,
 	parseOccurrenceCall,
 	selectPerKeyword,
 	unescapeIdentifier,
@@ -48,8 +48,8 @@ const namedStringRules = [
  * and `string(name, keyword)` reproduces it in a page-margin box.
  *
  * Source text is captured during measurement, before composition splits it
- * into page slices. Source markers identify assignments in the output;
- * continuation clones are excluded when selecting each page's values. An
+ * into page slices. Source markers identify assignments in the fragment tree;
+ * continuations are excluded when selecting each page's values. An
  * element with no box is missing from the output, so its assignment goes to
  * the page whose break tokens enclose its source position.
  *
@@ -58,6 +58,8 @@ const namedStringRules = [
  * carries them into the margin boxes.
  */
 export class NamedStrings extends Handler {
+	static transferId = "named-strings";
+
 	static rules = namedStringRules;
 
 	#selectors = [];
@@ -68,8 +70,6 @@ export class NamedStrings extends Handler {
 	#counter = 0;
 	/** @type {Map<Element, string|null>} Marked elements and any author value. */
 	#marked = new Map();
-	/** @type {Array<import("@pagedjs/fragmentainers/fragmentation.js").BreakToken|null>} Token each page resumes from. */
-	#breakTokens = [];
 
 	matchRule({ rule }) {
 		if (!rule.style.getPropertyValue(STRING_SET).trim()) return;
@@ -113,30 +113,30 @@ export class NamedStrings extends Handler {
 		}
 	}
 
-	afterRender({ element, fragment }) {
-		if (!element?.style) return;
-
-		const index = element.fragmentIndex ?? 0;
-		const entry = this.#entries[index] ?? new Map();
+	resolveFragmentainerData(input) {
+		if (!this.#names.size) return null;
+		const { fragment, previous, fragmentainer } = input;
+		const entry = this.#entries[fragmentainer.index] ?? new Map();
 		const exit = new Map(entry);
-		const breakToken = fragment?.breakToken ?? null;
-		const found = this.#collect(element, this.#hiddenBetween(this.#breakTokens[index], breakToken));
-
+		const pastBody = previous && !previous.isBlank && !previous.breakToken;
+		const hidden = fragmentainer.isBlank || pastBody ? [] : this.#hiddenBetween(previous?.breakToken, fragment.breakToken);
+		const found = this.#collect(input, hidden);
+		const data = [];
 		for (const name of this.#names) {
 			const { values = [], opens = false } = found.get(name) ?? {};
 			const carried = entry.get(name) ?? "";
 			const selected = selectPerKeyword(values, carried, opens, "");
 			for (const keyword of KEYWORDS) {
-				element.style.setProperty(
-					`--paged-string-${name}-${keyword}`,
-					quoteCssString(selected[keyword]),
-				);
+				data.push([`--paged-string-${name}-${keyword}`, quoteCssString(selected[keyword])]);
 			}
 			exit.set(name, exitValue(values, carried));
 		}
+		this.#entries[fragmentainer.index + 1] = exit;
+		return { data };
+	}
 
-		this.#entries[index + 1] = exit;
-		this.#breakTokens[index + 1] = breakToken;
+	afterRender({ element, data }) {
+		for (const [name, value] of data ?? []) element.style.setProperty(name, value);
 	}
 
 	restoreContent() {
@@ -165,33 +165,26 @@ export class NamedStrings extends Handler {
 			.filter((element) => (!start || start.isAtOrAfter(element)) && !end?.isAtOrAfter(element));
 	}
 
-	/**
-	 * The assignments this fragmentainer makes, per name, in document order.
-	 * A hidden element is not in the container, so it never opens the page.
-	 *
-	 * @param {Element} container - the composed `<fragment-container>`
-	 * @param {Element[]} hidden - source elements that assign here without a clone
-	 * @returns {Map<string, { values: string[], opens: boolean }>}
-	 */
-	#collect(container, hidden) {
+	#collect(input, hidden) {
 		const found = new Map();
-		const assigning = [...container.querySelectorAll(`[${MARK}]`), ...hidden];
-		if (hidden.length > 0) {
-			const position = (node) =>
-				this.context.sourceOrder.position(this.#occurrences.get(node.getAttribute(MARK)).element);
-			assigning.sort((left, right) => position(left) - position(right));
+		const assigning = [];
+		for (const item of pageElements(input)) {
+			if (!item.continuation && item.element.hasAttribute(MARK)) assigning.push(item);
+		}
+		if (hidden.length) {
+			for (const element of hidden) assigning.push({ element, opens: false });
+			const { sourceOrder } = this.context;
+			assigning.sort((a, b) => sourceOrder.position(a.element) - sourceOrder.position(b.element));
 		}
 
-		for (const clone of assigning) {
-			// Continuation clone: the assignment belongs to the page where the source starts.
-			if (clone.hasAttribute("data-split-from")) continue;
-			const record = this.#occurrences.get(clone.getAttribute(MARK));
+		for (const { element, opens } of assigning) {
+			const record = this.#occurrences.get(element.getAttribute(MARK));
 			if (!record?.values) continue;
 
 			for (const [name, value] of record.values) {
 				let entry = found.get(name);
 				if (!entry) {
-					entry = { values: [], opens: opensFragment(container, clone) };
+					entry = { values: [], opens };
 					found.set(name, entry);
 				}
 				entry.values.push(value);

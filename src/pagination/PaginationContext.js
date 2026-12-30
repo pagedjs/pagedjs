@@ -7,7 +7,7 @@
  * `Paginator.flow()`.
  */
 export class PaginationContext extends Iterator {
-	#context;
+	#flow;
 	#indexOffset;
 	#start;
 	#pages;
@@ -17,8 +17,8 @@ export class PaginationContext extends Iterator {
 	#exhausted;
 
 	/**
-	 * @param {import("@pagedjs/fragmentainers/fragmentation.js").FragmentationContext|null} context
-	 *   Settled fragmentation context, or null for an empty context.
+	 * @param {import("@pagedjs/fragmentainers/fragmentation.js").FragmentedFlow|null} flow
+	 *   Settled flow, or null for an empty range after teardown.
 	 * @param {object} [options]
 	 * @param {number} [options.start=0] - First page position within the flow to yield.
 	 * @param {Array<PagedPage>} [options.pages] - Existing pages to reuse, by position.
@@ -28,18 +28,18 @@ export class PaginationContext extends Iterator {
 	 * @param {AbortSignal} [options.signal] - Invalidates unfinished iteration.
 	 */
 	constructor(
-		context,
+		flow,
 		{ start = 0, pages = [], indexOffset = 0, compose = null, onComposed = null, signal } = {},
 	) {
 		super();
-		this.#context = context;
+		this.#flow = flow;
 		this.#start = start;
 		this.#pages = pages;
 		this.#indexOffset = indexOffset;
 		this.#compose = compose;
 		this.#onComposed = onComposed;
 		this.#signal = signal;
-		this.#exhausted = !context;
+		this.#exhausted = !flow;
 	}
 
 	/**
@@ -53,7 +53,7 @@ export class PaginationContext extends Iterator {
 		if (this.#exhausted) return { value: undefined, done: true };
 		this.#signal?.throwIfAborted();
 		while (true) {
-			const { value: fragmentainer, done } = this.#context.next();
+			const { value: fragmentainer, done } = this.#flow.next();
 			if (done) {
 				this.#exhausted = true;
 				return { value: undefined, done: true };
@@ -62,19 +62,19 @@ export class PaginationContext extends Iterator {
 			const position = fragmentainer.fragmentIndex - this.#indexOffset;
 			this.#onComposed?.(position);
 			if (position < this.#start) continue;
-			const page = this.#compose(fragmentainer, this.#pages[position], this.#context.fragments[position]);
+			const page = this.#compose(fragmentainer, this.#pages[position], this.#flow.fragments[position]);
 			return { value: page, done: false };
 		}
 	}
 
 	/** @returns {Fragment[]} */
 	get fragments() {
-		return this.#context?.fragments ?? [];
+		return this.#flow?.fragments ?? [];
 	}
 
 	/** @returns {number} */
 	get pageCount() {
-		return this.#context?.fragmentainerCount ?? 0;
+		return this.#flow?.fragmentainerCount ?? 0;
 	}
 
 	/**
@@ -84,6 +84,6 @@ export class PaginationContext extends Iterator {
 	 * @returns {FragmentLocation[]}
 	 */
 	locate(element) {
-		return this.#context?.locate(element) ?? [];
+		return this.#flow?.locate(element) ?? [];
 	}
 }

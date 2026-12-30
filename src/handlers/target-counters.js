@@ -74,6 +74,8 @@ const targetCounterRules = (allocate) => [
  * settled value through its fragment container.
  */
 export class TargetCounters extends Handler {
+	static transferId = "target-counters";
+
 	/**
 	 * A fresh allocator per access keeps concurrent stylesheet builds from
 	 * sharing mutable allocation state. IDs are local to a build.
@@ -295,7 +297,7 @@ export class TargetCounters extends Handler {
 			this.#discovered = false;
 		}
 
-		return invalidate.size > 0 ? { invalidate: [...invalidate] } : null;
+		return invalidate.size > 0 ? { invalidate: [...invalidate], recompose: false } : null;
 	}
 
 	/**
@@ -313,15 +315,13 @@ export class TargetCounters extends Handler {
 		return { accept: true, reason };
 	}
 
-	/**
-	 * Record the value each reference in a composed fragment container was
-	 * cloned with.
-	 *
-	 * @param {{ element: Element }} input - The fragment container.
-	 * @returns {void}
-	 */
-	afterRender({ element }) {
-		this.#live.compose(element);
+	resolveFragmentainerData(input) {
+		return this.#stamps.resolve(input);
+	}
+
+	afterRender(input) {
+		this.#stamps.apply(input);
+		this.#live.compose(input.element);
 	}
 
 	/**

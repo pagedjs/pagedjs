@@ -4,7 +4,7 @@ import { PageCascade } from "../print-stylesheet/utils/pageCascade.js";
 import { PaginationContext } from "./PaginationContext.js";
 import "../components.js";
 // Registers the paged handler catalog, which every flow created here copies.
-import "../handlers/index.js";
+import { pagedHandlers } from "../handlers/index.js";
 
 // `!important` outranks the publication's `body` rules, which reach the real
 // document body through the adopted PrintStyleSheet, and author sheets left in
@@ -102,7 +102,7 @@ export class Paginator extends Iterator {
 		return this.#resolver;
 	}
 
-	/** @returns {Fragmenter} The underlying layout flow. */
+	/** @returns {Fragmenter} The fragmenter that lays out the publication. */
 	get fragmenter() {
 		return this.#fragmenter;
 	}
@@ -187,9 +187,8 @@ export class Paginator extends Iterator {
 	/**
 	 * Settle fragmentation and return a lazy iterator over a range of pages.
 	 *
-	 * Handlers carry state from each composed page to the next, such as the
-	 * text of a running header. Pages before `start` that this paginator has
-	 * not composed yet are composed first and discarded, without `afterPage`.
+	 * Built-in handlers resolve skipped pages without creating containers.
+	 * Custom handlers can carry state through earlier render hooks.
 	 *
 	 * @param {Object} [options]
 	 * @param {number} [options.start=0] First page position within the flow.
@@ -207,9 +206,10 @@ export class Paginator extends Iterator {
 		if (!this.#iterated) this.#composed = 0;
 		this.#iterated = true;
 		this.#done = true;
-		const from = stop <= start ? start : Math.min(start, this.#composed);
-		const context = this.#fragmenter.flow({ start: from, stop });
-		return new PaginationContext(context, {
+		const prime = this.#fragmenter.handlers.classes.some((handler) => !pagedHandlers.includes(handler));
+		const from = !prime || stop <= start ? start : Math.min(start, this.#composed);
+		const flow = this.#fragmenter.flow({ start: from, stop });
+		return new PaginationContext(flow, {
 			start,
 			pages,
 			indexOffset: this.#indexOffset,

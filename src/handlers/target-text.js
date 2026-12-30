@@ -57,6 +57,8 @@ const targetTextRules = (allocate) => [
  * shows the settled pseudo text through its fragment container.
  */
 export class TargetText extends Handler {
+	static transferId = "target-text";
+
 	/**
 	 * A fresh allocator per access gives each stylesheet build its own
 	 * occurrence IDs and mutable allocation state.
@@ -160,18 +162,16 @@ export class TargetText extends Handler {
 			}
 		}
 
-		return invalidate.length > 0 ? { invalidate } : null;
+		return invalidate.length > 0 ? { invalidate, recompose: false } : null;
 	}
 
-	/**
-	 * Record the pseudo text each reference in a composed fragment container
-	 * was cloned with.
-	 *
-	 * @param {{ element: Element }} input - The fragment container.
-	 * @returns {void}
-	 */
-	afterRender({ element }) {
-		this.#live.compose(element);
+	resolveFragmentainerData(input) {
+		return this.#stamps.resolve(input);
+	}
+
+	afterRender(input) {
+		this.#stamps.apply(input);
+		this.#live.compose(input.element);
 	}
 
 	/**

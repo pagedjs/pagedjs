@@ -150,8 +150,10 @@ class MyHandler extends Handler {
 	afterLayoutPass({ fragments, locate }) {}
 	// Once all layout passes settle
 	afterFlow({ fragments, locate }) {}
+	// Resolve per-page data while the layout fragment is available
+	resolveFragmentainerData({ fragment, previous, fragmentainer, data, placed }) {}
 	// After rendering a <fragment-container>
-	afterRender({ element, fragment }) {}
+	afterRender({ element, fragmentainer, data, placed }) {}
 	// After Paginator builds a <paged-page>
 	afterPage({ page, fragmentainer, fragment }) {}
 	// Once every page has settled (may be async)
